@@ -174,6 +174,18 @@
   document.addEventListener("click", (e) => { if (!storyMenu.contains(e.target)) closeMenu(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
 
+  const moreMenu = $("more-menu");
+  function closeMore() { moreMenu.hidden = true; $("more-btn").setAttribute("aria-expanded", "false"); }
+  $("more-btn").addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (!moreMenu.hidden) return closeMore();
+    moreMenu.hidden = false;
+    $("more-btn").setAttribute("aria-expanded", "true");
+  });
+  moreMenu.addEventListener("click", (e) => { if (e.target.closest("button")) closeMore(); });
+  document.addEventListener("click", (e) => { if (!$("more-wrap").contains(e.target)) closeMore(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMore(); });
+
   /* ------------------------------------------------------------------ connection */
   const connPill = $("conn-pill");
   function setConn(state, mode, count = 0) {
@@ -188,7 +200,6 @@
   function syncSetupCard() {
     const needs = !S.url || S.connMode === "error";
     $("setup-card").hidden = !needs;
-    $("settings-btn").classList.toggle("primary", needs);
   }
 
   async function connect(url, key, silent) {
@@ -220,7 +231,6 @@
     hideAlert($("settings-alert"));
     if (!$("settings-dialog").open) $("settings-dialog").showModal();
   }
-  $("settings-btn").addEventListener("click", openSettings);
   $("setup-connect-btn").addEventListener("click", openSettings);
   connPill.addEventListener("click", openSettings);
   $("key-vis-btn").addEventListener("click", (e) => {
@@ -1406,6 +1416,7 @@
   function syncFolderUI() {
     const f = S.project?.folder || "";
     if (document.activeElement !== $("folder-input")) $("folder-input").value = f;
+    $("folder-path").open = !f;
     $("folder-short").textContent = folderLabel(f);
     syncButtons();
   }
@@ -1434,6 +1445,7 @@
       S.project.folder = res.folder;
       S.sceneId = scenes[0].id;
       S.folderLoaded = $("folder-input").value.trim();
+      $("folder-path").open = false;
       scheduleSave(); renderScenes(); syncDesk(); syncFolderUI();
       toast(`Loaded ${scenes.length} part${scenes.length === 1 ? "" : "s"} from the folder${moods ? `, with ${moods} mood tags added` : ""}.`, "ok", 6000);
     } catch (err) { toast(err.message, "err", 7000); }

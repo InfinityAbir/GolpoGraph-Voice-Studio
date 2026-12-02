@@ -35,21 +35,9 @@
     <button type="button" class="conn" id="conn-pill" data-state="idle" title="Connection settings">
       <span class="conn-dot" aria-hidden="true"></span><span id="conn-text">Not connected</span>
     </button>
-    <button type="button" class="tbtn" id="dict-btn" title="Teach the voice how to say names and English words">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-      <span class="hide-sm">Pronunciations</span>
-    </button>
-    <button type="button" class="tbtn" id="clone-btn" title="Clone a voice from a short clip">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>
-      <span class="hide-sm">Clone voice</span>
-    </button>
     <button type="button" class="tbtn icon" id="theme-btn" aria-label="Switch light or dark theme" title="Switch theme">
       <svg id="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
       <svg id="icon-sun" viewBox="0 0 24 24" aria-hidden="true" hidden><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
-    </button>
-    <button type="button" class="tbtn primary" id="settings-btn">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
-      <span>Connect</span>
     </button>
   </header>
 
@@ -73,21 +61,23 @@
       </div>
 
       <section class="rail-body" id="tab-scenes" role="tabpanel" aria-labelledby="tab-btn-scenes">
-        <details class="folder-box" id="folder-box">
-          <summary>Video folder <span class="muted" id="folder-short">not linked</span></summary>
-          <p class="folder-help">Link this story to its video folder (the one with <code>voice.txt</code>, <code>voice2.txt</code>…). Load the parts as scenes, then save <code>voice.mp3</code>, <code>voice2.mp3</code>… back into it.</p>
-          <label class="visually-hidden" for="folder-input">Story folder path</label>
-          <input id="folder-input" type="text" placeholder="E:\Videos\_stories\my_story" autocomplete="off" spellcheck="false">
+        <section class="folder-box" id="folder-box" aria-label="Video folder">
+          <div class="folder-head"><span class="folder-title">Video folder</span><span class="muted" id="folder-short">not linked</span></div>
+          <details class="folder-path" id="folder-path">
+            <summary>Folder path</summary>
+            <p class="folder-help">The folder with <code>voice.txt</code>, <code>voice2.txt</code>… Saving writes <code>voice.mp3</code>, <code>voice2.mp3</code>… back into it.</p>
+            <label class="visually-hidden" for="folder-input">Story folder path</label>
+            <input id="folder-input" type="text" placeholder="E:\Videos\_stories\my_story" autocomplete="off" spellcheck="false">
+          </details>
           <div class="folder-actions">
             <button type="button" class="btn" id="folder-load-btn">Load scripts</button>
             <button type="button" class="btn primary" id="folder-save-btn">Save voices</button>
           </div>
-        </details>
+        </section>
         <ol class="scene-list" id="scene-list"></ol>
         <button type="button" class="add-scene" id="add-scene-btn">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Add scene
         </button>
-        <p class="rail-tip">Tip: split a long script into scenes, generate each one, then export the whole story as one WAV with subtitles.</p>
       </section>
 
       <section class="rail-body" id="tab-library" role="tabpanel" aria-labelledby="tab-btn-library" hidden>
@@ -142,11 +132,7 @@
         <button type="button" data-tag="[sad]">sad</button>
         <button type="button" data-tag="[laughs]">laughs</button>
         <button type="button" data-tag="[sighs]">sighs</button>
-        <span class="tag-bar-sep" aria-hidden="true"></span>
-        <button type="button" data-tag="[calm]" data-experimental title="Not documented by the model: results vary">calm</button>
-        <button type="button" data-tag="[curious]" data-experimental title="Not documented by the model: results vary">curious</button>
-        <button type="button" data-tag="[happy]" data-experimental title="Not documented by the model: results vary">happy</button>
-        <button type="button" data-tag="[serious]" data-experimental title="Not documented by the model: results vary">serious</button>
+
       </div>
 
       <div class="editor-wrap" id="editor-wrap">
@@ -158,15 +144,24 @@
       <div class="desk-tools">
         <span class="stats" id="stats">0 chars · ~0 chunks</span>
         <span class="spacer"></span>
-        <label class="auto-mood" title="Adds [sad], [excited]… tags for you when you upload or paste a plain script"><input id="automood-check" type="checkbox" checked> Auto-mood on upload/paste</label>
-        <label class="auto-mood" title="[sad] makes the voice speak noticeably slower, so it is left out unless you turn this on"><input id="sadmood-check" type="checkbox"> Include [sad] (slower)</label>
-        <button type="button" class="link-btn" id="mood-btn" title="Suggest mood tags for this scene">Add moods</button>
-        <button type="button" class="link-btn hidden" id="undo-mood-btn">Undo moods</button>
-        <button type="button" class="link-btn" id="upload-btn" title="Choose one file, or several to make one scene per file">Upload .txt</button>
-        <button type="button" class="link-btn" id="sample-btn">Sample</button>
-        <button type="button" class="link-btn" id="split-btn" title="Cut this scene into several at every line that contains only ---">Split at ---</button>
-        <button type="button" class="link-btn" id="copy-btn">Copy</button>
-        <button type="button" class="link-btn" id="clear-btn">Clear</button>
+        <button type="button" class="tool hidden" id="undo-mood-btn" title="Remove the emotion tags that were just added">Undo moods</button>
+        <button type="button" class="tool" id="mood-btn" title="Suggest emotion tags for this scene">Add moods</button>
+        <button type="button" class="tool" id="dict-btn" title="Teach the voice how to say names and English words">Pronunciations</button>
+        <button type="button" class="tool" id="upload-btn" title="Choose one file, or several to make one scene per file">Upload</button>
+        <div class="menu-wrap" id="more-wrap">
+          <button type="button" class="tool icon" id="more-btn" aria-haspopup="menu" aria-expanded="false" aria-label="More script options" title="More">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
+          </button>
+          <div class="menu menu-up" id="more-menu" role="menu" hidden>
+            <label class="menu-check" title="Adds [excited], [whispers]… tags for you when you upload or paste a plain script"><input id="automood-check" type="checkbox" checked> Auto emotion tags on upload or paste</label>
+            <label class="menu-check" title="[sad] makes the voice speak noticeably slower, so it is left out unless you turn this on"><input id="sadmood-check" type="checkbox"> Include [sad] (slower voice)</label>
+            <hr>
+            <button type="button" id="sample-btn">Sample text</button>
+            <button type="button" id="split-btn" title="Cut this scene into several at every line that contains only ---">Split at ---</button>
+            <button type="button" id="copy-btn">Copy text</button>
+            <button type="button" id="clear-btn" class="menu-danger">Clear scene</button>
+          </div>
+        </div>
         <input id="file-input" type="file" accept=".txt,.md,.srt,.vtt,.csv,text/*" multiple hidden>
       </div>
 
@@ -195,7 +190,10 @@
     <!-- ---- Right: voice booth ---- -->
     <aside class="booth" data-pane-name="voice" aria-label="Voice settings">
       <section class="booth-sec">
-        <h3>Story voice</h3>
+        <div class="booth-head">
+          <h3>Story voice</h3>
+          <button type="button" class="link-btn" id="clone-btn" title="Clone a voice from a short clip">+ Clone a voice</button>
+        </div>
         <div class="voice-grid" id="voice-grid" role="radiogroup" aria-label="Story voice"></div>
         <p class="note" id="voice-note" hidden></p>
       </section>

@@ -169,7 +169,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--saffron); o
 
 .scene-list, .take-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .scene {
-  display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 8px; align-items: start; padding: 9px 8px; cursor: pointer;
+  display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px 8px; cursor: pointer;
   border: 1px solid var(--line); border-radius: var(--r); background: var(--bg);
 }
 .scene:hover { border-color: var(--line-strong); }
@@ -183,9 +183,9 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--saffron); o
 .scene[data-state="working"] .scene-badge { border-color: var(--saffron); color: var(--saffron); animation: pulse 1s infinite; }
 .scene-main { min-width: 0; }
 .scene-name { font: 600 14.5px/1.3 var(--font-write); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.scene-snippet { font-size: 12.5px; color: var(--ink-2); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-family: var(--font-write); }
+.scene-snippet { font-size: 12.5px; color: var(--ink-2); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; font-family: var(--font-write); }
 .scene-tools { display: flex; flex-direction: column; gap: 2px; opacity: 0; transition: opacity .12s; }
-.scene:hover .scene-tools, .scene:focus-within .scene-tools, .scene[aria-current="true"] .scene-tools { opacity: 1; }
+.scene:hover .scene-tools, .scene:focus-within .scene-tools { opacity: 1; }
 .mini { width: 24px; height: 22px; display: grid; place-items: center; background: none; border: 0; border-radius: 4px; color: var(--ink-2); padding: 0; }
 .mini:hover:not(:disabled) { background: var(--surface); color: var(--ink); }
 .mini svg { width: 14px; height: 14px; }
@@ -427,8 +427,6 @@ dialog::backdrop { background: rgb(15 20 18 / .5); backdrop-filter: blur(2px); }
 .auto-mood input { accent-color: var(--accent); }
 
 .folder-box { border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); padding: 8px 10px; margin-bottom: 10px; }
-.folder-box summary { cursor: pointer; font-weight: 700; font-size: 13px; display: flex; justify-content: space-between; gap: 8px; }
-.folder-box summary .muted { font-weight: 400; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 120px; }
 .folder-help { font-size: 12.5px; color: var(--ink-2); margin: 8px 0; }
 .folder-box input { font-size: 12.5px; font-family: var(--font-mono); }
 .folder-actions { display: flex; gap: 8px; margin-top: 8px; }
@@ -465,3 +463,29 @@ dialog::backdrop { background: rgb(15 20 18 / .5); backdrop-filter: blur(2px); }
 .dd-list[hidden] { display: none; }
 
 .scene-dur.over { color: var(--saffron); font-weight: 600; }
+
+
+/* ---------- decluttered chrome ---------- */
+.tool {
+  display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 13px; font-weight: 600; color: var(--ink);
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-sm); padding: 6px 11px; cursor: pointer;
+}
+.tool:hover:not(:disabled) { background: var(--surface-2); border-color: var(--accent); }
+.tool:disabled { opacity: .5; cursor: not-allowed; }
+.tool.icon { width: 34px; height: 32px; padding: 0; justify-content: center; }
+.tool svg { width: 16px; height: 16px; fill: currentColor; stroke: none; }
+.desk-tools { gap: 8px; }
+.menu-up { top: auto; bottom: calc(100% + 6px); left: auto; right: 0; min-width: 250px; }
+.menu .menu-check { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: var(--r-sm); cursor: pointer; font-size: 13.5px; }
+.menu .menu-check:hover { background: var(--surface-2); }
+.menu .menu-check input { accent-color: var(--accent); }
+.booth-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.booth-head h3 { margin: 0; }
+.folder-box { display: grid; gap: 8px; }
+.folder-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.folder-title { font-weight: 700; font-size: 13px; }
+.folder-head .muted { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
+.folder-path summary { cursor: pointer; font-size: 12.5px; color: var(--ink-2); }
+.folder-path[open] summary { margin-bottom: 6px; }
+.folder-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.folder-actions .btn { padding: 7px 6px; font-size: 13px; }
