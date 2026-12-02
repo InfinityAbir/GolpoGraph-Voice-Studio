@@ -126,8 +126,8 @@
   /* ------------------------------------------------------------------ theme + panes + menus */
   function applyTheme(theme) {
     document.documentElement.setAttribute("data-theme", theme);
-    $("icon-sun").hidden = theme === "light";
-    $("icon-moon").hidden = theme === "dark";
+    $("icon-sun").toggleAttribute("hidden", theme === "light");
+    $("icon-moon").toggleAttribute("hidden", theme === "dark");
   }
   applyTheme(document.documentElement.getAttribute("data-theme") || "light");
   $("theme-btn").addEventListener("click", () => {
@@ -1043,8 +1043,8 @@
   const SPEEDS = [1, 1.25, 1.5, 2, 0.85];
 
   function setPlaying(playing) {
-    $("icon-play").hidden = playing;
-    $("icon-pause").hidden = !playing;
+    $("icon-play").toggleAttribute("hidden", playing);
+    $("icon-pause").toggleAttribute("hidden", !playing);
     $("play-btn").setAttribute("aria-label", playing ? "Pause" : "Play");
   }
 
@@ -1112,8 +1112,8 @@
     S.muted = !S.muted;
     audio.muted = S.muted;
     S.streamer?.setMuted(S.muted);
-    $("icon-vol").hidden = S.muted;
-    $("icon-mute").hidden = !S.muted;
+    $("icon-vol").toggleAttribute("hidden", S.muted);
+    $("icon-mute").toggleAttribute("hidden", !S.muted);
   });
 
   /* ------------------------------------------------------------------ takes library */
