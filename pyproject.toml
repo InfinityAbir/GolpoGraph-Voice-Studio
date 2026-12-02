@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "golpograph-voice-studio"
+version = "1.0.0"
+description = "Free, local-first text-to-speech studio for Bengali story-telling videos, powered by Maya2 Native."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Abir Hasan" }]
+keywords = ["tts", "text-to-speech", "bengali", "voice-cloning", "kaggle", "maya2", "video"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: MIT License",
+  "Topic :: Multimedia :: Sound/Audio :: Speech",
+]
+dependencies = []  # standard library only
+
+[project.urls]
+Homepage = "https://github.com/InfinityAbir/GolpoGraph-Voice-Studio"
+Facebook = "https://www.facebook.com/GolpoGraph26"
+YouTube = "https://www.youtube.com/@GolpoGraphStories"
+
+[project.scripts]
+golpograph = "golpograph.server:main"
+golpograph-tts = "golpograph.client:main"
+
+[tool.setuptools]
+packages = ["golpograph"]
+
+[tool.setuptools.package-data]
+golpograph = ["static/*"]

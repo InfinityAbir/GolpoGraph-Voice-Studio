@@ -1,0 +1,623 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#071312" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f3f8f7" media="(prefers-color-scheme: light)">
+  <title>GolpoGraph Voice Studio</title>
+  <meta name="description" content="Free, local-first text-to-speech studio for Bengali, English, Hindi and more.">
+  <link rel="icon" type="image/svg+xml" href="/logo.svg">
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body data-mobile-tab="script">
+  <noscript><p style="padding:24px;font-family:system-ui">GolpoGraph Voice Studio needs JavaScript. Please enable it and reload.</p></noscript>
+  <div class="app-shell">
+    <!-- Top Studio Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 64 64" fill="none">
+            <defs>
+              <linearGradient id="hdrBg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#115e59"/>
+                <stop offset="60%" stop-color="#0b3b3a"/>
+                <stop offset="100%" stop-color="#062524"/>
+              </linearGradient>
+              <linearGradient id="hdrWave" x1="14" y1="16" x2="44" y2="48" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#99f6e4"/>
+                <stop offset="100%" stop-color="#2dd4bf"/>
+              </linearGradient>
+              <linearGradient id="hdrDanda" x1="0" y1="14" x2="0" y2="50" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#fde68a"/>
+                <stop offset="100%" stop-color="#f59e0b"/>
+              </linearGradient>
+            </defs>
+            <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#hdrBg)"/>
+            <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="15.25" stroke="white" stroke-opacity="0.16" stroke-width="1.5"/>
+            <rect x="11" y="24" width="5.5" height="16" rx="2.75" fill="url(#hdrWave)"/>
+            <rect x="19" y="18" width="5.5" height="28" rx="2.75" fill="url(#hdrWave)"/>
+            <rect x="27" y="26" width="5.5" height="12" rx="2.75" fill="url(#hdrWave)"/>
+            <rect x="35" y="20" width="5.5" height="24" rx="2.75" fill="url(#hdrWave)"/>
+            <rect x="46.5" y="14" width="6" height="36" rx="3" fill="url(#hdrDanda)"/>
+          </svg>
+        </div>
+        <div class="brand-title-wrap">
+          <h1>GolpoGraph</h1>
+          <span class="brand-sub">Voice Studio</span>
+        </div>
+        <span id="conn-pill" class="status-pill" data-state="idle">
+          <span class="status-dot"></span>
+          <span id="conn-text">Not connected</span>
+        </span>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" id="theme-toggle-btn" class="btn icon-only" aria-label="Toggle color theme" title="Switch light / dark theme">
+          <svg id="theme-icon-sun" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+          <svg id="theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+          </svg>
+        </button>
+
+        <button type="button" id="open-clone-btn" class="btn" aria-label="Clone Voice">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/>
+          </svg>
+          <span class="clone-label-short">Clone<span class="btn-label-desktop"> Voice</span></span>
+        </button>
+
+        <button type="button" id="open-settings-btn" class="btn primary">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+          </svg>
+          <span><span class="btn-label-desktop">Settings / </span>Connect</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Mobile Tab Switcher -->
+    <nav class="mobile-tabs" aria-label="Studio views">
+      <button type="button" class="tab-btn" data-tab="script" aria-selected="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+        </svg>
+        <span>Script</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="voice" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="2" y1="14" x2="6" y2="14"/><line x1="10" y1="8" x2="14" y2="8"/><line x1="18" y1="16" x2="22" y2="16"/>
+        </svg>
+        <span>Voice &amp; Style</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="takes" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3Z"/><path d="M3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3Z"/>
+        </svg>
+        <span>Audio</span>
+        <span id="takes-badge" class="tab-badge">0</span>
+      </button>
+    </nav>
+
+    <!-- Main Full-Screen Workspace -->
+    <main class="workspace">
+      <!-- Left Pane: Script Editor + Audio Dock -->
+      <section class="pane pane-editor">
+        <div class="editor-panel">
+          <div class="panel-head">
+            <div class="panel-title-group">
+              <div class="panel-icon" aria-hidden="true">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/>
+                </svg>
+              </div>
+              <div>
+                <span id="script-editor-title" class="panel-title">Script Editor</span>
+                <span class="muted panel-subtitle"> · বাংলা, English, or Mixed</span>
+              </div>
+            </div>
+
+            <div class="editor-tools">
+              <span id="char-stats" class="stat-pill">0 chars · ~0 chunk(s)</span>
+              <span class="file-upload-wrap">
+                <input id="script-file-input" type="file" class="visually-hidden" accept=".txt,.md,.srt,.vtt,.csv,.log,.text,text/plain,text/markdown" aria-label="Upload text script file">
+                <label for="script-file-input" id="upload-txt-btn" class="chip" title="Upload .txt or text file (or drag &amp; drop onto editor)">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+                  </svg>
+                  <span>Upload .txt</span>
+                </label>
+              </span>
+              <button type="button" id="sample-btn" class="chip">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/>
+                </svg>
+                <span>Sample</span>
+              </button>
+              <button type="button" id="copy-btn" class="chip">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+                </svg>
+                <span id="copy-label">Copy</span>
+              </button>
+              <button type="button" id="clear-btn" class="chip">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+                </svg>
+                <span>Clear</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="chips-bar">
+            <span class="chips-label">Emotions</span>
+            <div class="chips-row" aria-label="Emotion tags">
+              <button type="button" class="chip" title="Supported by Maya2 (best-effort)" data-tag="[excited]">Excited</button>
+              <button type="button" class="chip" data-experimental title="Experimental: not documented by Maya2, may be ignored" data-tag="[calm]">Calm</button>
+              <button type="button" class="chip" data-experimental title="Experimental: not documented by Maya2, may be ignored" data-tag="[curious]">Curious</button>
+              <button type="button" class="chip" data-experimental title="Experimental: not documented by Maya2, may be ignored" data-tag="[happy]">Happy</button>
+              <button type="button" class="chip" title="Supported by Maya2 (best-effort)" data-tag="[sad]">Sad</button>
+              <button type="button" class="chip" data-experimental title="Experimental: not documented by Maya2, may be ignored" data-tag="[serious]">Serious</button>
+              <button type="button" class="chip" title="Supported by Maya2 (best-effort)" data-tag="[whispers]">Whispers</button>
+              <button type="button" class="chip" title="Supported by Maya2 (best-effort)" data-tag="[laughs]">Laughs</button>
+              <button type="button" class="chip" title="Supported by Maya2 (best-effort)" data-tag="[sighs]">Sighs</button>
+              <button type="button" class="chip" data-experimental title="Experimental: not documented by Maya2, may be ignored" data-tag="[surprised]">Surprised</button>
+            </div>
+          </div>
+
+          <div id="loaded-file-pill" class="loaded-file-pill hidden" role="status" aria-live="polite">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/>
+            </svg>
+            <span id="loaded-file-label"></span>
+          </div>
+
+          <textarea id="script-input" aria-labelledby="script-editor-title" placeholder="এখানে আপনার ভিডিওর স্ক্রিপ্ট লিখুন, পেস্ট করুন, অথবা উপরে Upload .txt / ফাইল ড্রপ করুন...&#10;&#10;উদাহরণ: [excited] হ্যালো বন্ধুরা! আজকের ভিডিওতে আমরা AI এবং টেকনোলজি নিয়ে দারুণ কিছু শিখবো।"></textarea>
+        </div>
+
+        <div class="output-dock">
+          <div class="generate-row desktop-only-gen">
+            <button type="button" id="generate-btn" class="btn primary generate-cta" title="Generate audio (Ctrl+Enter)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/>
+              </svg>
+              <span>Generate Audio</span>
+            </button>
+            <button type="button" id="stop-generate-btn" class="btn danger generate-cta hidden">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <rect x="6" y="6" width="12" height="12" rx="2"/>
+              </svg>
+              <span>Stop</span>
+            </button>
+            <div id="progress-box" class="progress-wrap hidden">
+              <progress id="gen-progress" max="100" value="0"></progress>
+              <span id="gen-status" class="muted tabular">Starting...</span>
+            </div>
+          </div>
+
+          <div id="main-alert" class="alert hidden"></div>
+
+          <div id="takes-empty" class="takes-empty is-empty">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/>
+            </svg>
+            <div id="empty-title" style="font-weight: 650; color: var(--text);">No generated audio yet</div>
+            <div id="empty-text" class="muted">Write a script and tap Generate Audio to hear your story spoken aloud.</div>
+            <ol id="setup-steps" class="setup-steps hidden">
+              <li><b>Start the free GPU server</b> — open the Kaggle notebook and run all cells.</li>
+              <li><b>Copy the URL and access token</b> printed by the last cell.</li>
+              <li><b>Paste them here</b> and press Connect &amp; Test.</li>
+            </ol>
+            <button type="button" id="empty-connect-btn" class="btn primary hidden">Connect to a server</button>
+          </div>
+
+          <div id="player-box" class="player-row hidden">
+            <audio id="audio-player" preload="metadata"></audio>
+            <div class="player-top">
+              <div class="player-info">
+                <div class="eq-bars" aria-hidden="true">
+                  <span></span><span></span><span></span>
+                </div>
+                <div style="min-inline-size: 0;">
+                  <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <div id="result-title" style="font-size: 0.86rem; font-weight: 700;">Generated Audio</div>
+                    <span id="player-live-pill" class="live-badge hidden"><span class="live-dot" aria-hidden="true"></span><span id="player-live-text">Live</span></span>
+                  </div>
+                  <div id="result-meta" class="muted tabular"></div>
+                </div>
+              </div>
+              <a id="download-link" class="btn-link primary" href="#" download>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+                </svg>
+                <span id="download-label">Download WAV</span>
+              </a>
+            </div>
+            <div class="studio-player" role="group" aria-label="Audio playback controls">
+              <button type="button" id="player-play-btn" class="player-play-circle" aria-label="Play audio">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v14l11-7-11-7Z"/></svg>
+              </button>
+              <span id="player-time" class="player-time">0:00 / 0:00</span>
+              <input id="player-seek" class="player-seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Seek audio position">
+              <button type="button" id="player-speed-btn" class="player-mini-btn" title="Playback speed" aria-label="Cycle playback speed">1.0×</button>
+              <button type="button" id="player-mute-btn" class="player-mini-btn" title="Mute or unmute" aria-label="Mute audio">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div id="history-wrap" class="history-wrap hidden">
+            <div class="panel-head" style="margin-bottom: 8px;">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span class="panel-title">Recent Takes</span>
+                <span id="desktop-takes-count" class="stat-pill">0</span>
+              </div>
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span class="muted">Saved in <code>outputs/</code></span>
+                <button type="button" id="toggle-takes-btn" class="chip" aria-expanded="true">Hide</button>
+              </div>
+            </div>
+            <div id="history-list" class="history-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Sidebar: Branded Dropdowns & Delivery Tuning -->
+      <aside class="pane pane-controls">
+        <div class="control-card">
+          <div class="card-header">
+            <div class="card-header-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+              </svg>
+              <span>Voice &amp; Language</span>
+            </div>
+          </div>
+
+          <div>
+            <label class="field-label" id="voice-label">Voice</label>
+            <input type="hidden" id="voice-select" name="voice" value="Anirban">
+            <div class="voice-picker-wrap" id="voice-picker-wrap">
+              <button type="button" id="voice-trigger" class="voice-trigger" aria-labelledby="voice-label voice-trigger-name" aria-expanded="false">
+                <span class="voice-trigger-main">
+                  <span id="voice-trigger-name" class="voice-name">Anirban</span>
+                  <span id="voice-trigger-gender" class="gender-pill" data-gender="male">Male</span>
+                </span>
+                <svg class="chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6"/>
+                </svg>
+              </button>
+              <button type="button" id="voice-trigger-preview" class="voice-play-btn" title="Preview selected voice" aria-label="Preview selected voice">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v14l11-7-11-7Z"/></svg>
+              </button>
+            </div>
+            <div id="voice-popover" class="voice-popover" popover="auto" aria-labelledby="voice-label">
+              <div id="voice-list" class="voice-list"></div>
+              <div id="voice-preview-note" class="voice-preview-note hidden"></div>
+            </div>
+          </div>
+
+          <div class="voice-selects-grid">
+            <div>
+              <label class="field-label" for="lang-select">Language</label>
+              <div class="select-wrap">
+                <select id="lang-select" name="language" class="custom-select">
+                  <button type="button"><selectedcontent></selectedcontent></button>
+                  <option value="bn" selected>Bengali + Mixed (bn)</option>
+                  <option value="en">English (en)</option>
+                  <option value="hi">Hindi (hi)</option>
+                  <option value="auto">Auto-detect script</option>
+                  <option value="as">Assamese (as)</option>
+                  <option value="gu">Gujarati (gu)</option>
+                  <option value="kn">Kannada (kn)</option>
+                  <option value="ml">Malayalam (ml)</option>
+                  <option value="mr">Marathi (mr)</option>
+                  <option value="or">Odia (or)</option>
+                  <option value="pa">Punjabi (pa)</option>
+                  <option value="ta">Tamil (ta)</option>
+                  <option value="te">Telugu (te)</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="field-label" for="preset-select">Delivery Style Preset</label>
+              <div class="select-wrap">
+                <select id="preset-select" name="preset" class="custom-select">
+                  <button type="button"><selectedcontent></selectedcontent></button>
+                  <option value="balanced" selected>YouTube Narrator (Balanced)</option>
+                  <option value="clone">Voice Clone (High Fidelity)</option>
+                  <option value="expressive">Expressive / Emotional</option>
+                  <option value="calm">Calm / Documentary</option>
+                  <option value="custom">Custom Tuning</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="control-card">
+          <div class="card-header">
+            <div class="card-header-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/>
+              </svg>
+              <span>Expressiveness &amp; Pacing</span>
+            </div>
+          </div>
+
+          <div class="sliders-grid">
+            <div class="slider-block">
+              <div class="slider-head">
+                <label for="temp-range">Expressiveness (Temperature)</label>
+                <span id="temp-val" class="val-badge">0.90</span>
+              </div>
+              <input id="temp-range" type="range" min="0.2" max="1.4" step="0.05" value="0.90">
+              <div class="slider-hints"><span>Steady</span><span>Dramatic</span></div>
+            </div>
+
+            <div class="slider-block">
+              <div class="slider-head">
+                <label for="topp-range">Voice Variation (Top-P)</label>
+                <span id="topp-val" class="val-badge">1.00</span>
+              </div>
+              <input id="topp-range" type="range" min="0.5" max="1.0" step="0.05" value="1.00">
+              <div class="slider-hints"><span>Focused</span><span>Natural</span></div>
+            </div>
+
+            <div class="slider-block">
+              <div class="slider-head">
+                <label for="rep-range">Repetition Penalty</label>
+                <span id="rep-val" class="val-badge">0.80</span>
+              </div>
+              <input id="rep-range" type="range" min="0.0" max="1.6" step="0.05" value="0.80">
+              <div class="slider-hints"><span>0.00</span><span>1.60</span></div>
+            </div>
+
+            <div class="slider-block">
+              <div class="slider-head">
+                <label for="pause-range">Paragraph Pause (ms)</label>
+                <span id="pause-val" class="val-badge">250</span>
+              </div>
+              <input id="pause-range" type="range" min="0" max="1000" step="50" value="250">
+              <div class="slider-hints"><span>0 ms</span><span>1000 ms</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="control-card">
+          <div class="card-header">
+            <div class="card-header-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+              </svg>
+              <span>Processing Options</span>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div>
+              <label class="field-label" for="seed-input">Fixed Seed</label>
+              <div class="input-with-addon">
+                <input id="seed-input" type="number" min="0" placeholder="Random">
+                <button type="button" id="reset-seed-btn" class="input-addon-btn" title="Clear seed (use Random)" aria-label="Reset seed to random">Rnd</button>
+              </div>
+            </div>
+            <div>
+              <label class="field-label" for="max-chars-input">Chunk Size</label>
+              <div class="input-with-addon">
+                <input id="max-chars-input" type="number" min="300" max="3500" step="100" value="1200">
+                <span class="input-unit">ch</span>
+              </div>
+            </div>
+          </div>
+
+          <label class="switch-row" for="normalize-check">
+            <span class="switch-text">
+              <span>Auto-normalize text</span>
+              <span class="switch-sub">Numbers, dates &amp; currency</span>
+            </span>
+            <input id="normalize-check" class="toggle-switch" type="checkbox" role="switch" checked>
+          </label>
+        </div>
+
+        <footer class="about-card">
+          <div class="about-brand">GolpoGraph Voice Studio <span id="app-version" class="tabular"></span></div>
+          <div class="muted">Free &amp; open source · made for story-telling videos</div>
+          <div class="about-links">
+            <a class="help-link" href="https://www.facebook.com/GolpoGraph26" target="_blank" rel="noopener noreferrer">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.6-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H8v3h2.5V21h3Z"/></svg>
+              Facebook</a>
+            <a class="help-link" href="https://www.youtube.com/@GolpoGraphStories" target="_blank" rel="noopener noreferrer">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.6 7.2a2.5 2.5 0 0 0-1.77-1.77C18.25 5 12 5 12 5s-6.25 0-7.83.43A2.5 2.5 0 0 0 2.4 7.2C2 8.78 2 12 2 12s0 3.22.4 4.8a2.5 2.5 0 0 0 1.77 1.77C5.75 19 12 19 12 19s6.25 0 7.83-.43a2.5 2.5 0 0 0 1.77-1.77C22 15.22 22 12 22 12s0-3.22-.4-4.8ZM10 15V9l5.2 3L10 15Z"/></svg>
+              YouTube</a>
+            <a class="help-link" href="https://github.com/InfinityAbir/GolpoGraph-Voice-Studio" target="_blank" rel="noopener noreferrer">GitHub</a>
+          </div>
+        </footer>
+      </aside>
+    </main>
+
+    <!-- Sticky Mobile Bottom Generate Dock -->
+    <div class="mobile-bottom-bar">
+      <div class="mobile-dock-meta">
+        <button type="button" id="mobile-voice-pill" class="mobile-voice-chip" title="Tap to change voice & style">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+          </svg>
+          <span id="mobile-summary-text">Anirban · bn</span>
+        </button>
+        <span id="mobile-char-mini" class="muted tabular">0 chars</span>
+      </div>
+
+      <div id="mobile-progress-box" class="progress-wrap hidden">
+        <progress id="mobile-gen-progress" max="100" value="0"></progress>
+        <span id="mobile-gen-status" class="muted tabular">Starting...</span>
+      </div>
+
+      <div class="mobile-bottom-actions">
+        <button type="button" id="mobile-generate-btn" class="btn primary generate-cta">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/>
+          </svg>
+          <span>Generate Audio</span>
+        </button>
+        <button type="button" id="mobile-stop-btn" class="btn danger hidden" aria-label="Stop generation">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <rect x="6" y="6" width="12" height="12" rx="2"/>
+          </svg>
+          <span>Stop</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings / API Connection Modal -->
+  <dialog id="settings-dialog" closedby="any" aria-labelledby="settings-title">
+    <div class="dialog-head">
+      <div class="dialog-title-row">
+        <div class="panel-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+          </svg>
+        </div>
+        <div>
+          <h2 id="settings-title">Connect to your TTS server</h2>
+          <div class="muted">Free Kaggle GPU tunnel or your own NVIDIA GPU</div>
+        </div>
+      </div>
+      <button type="button" id="close-settings-x" class="btn icon-only" aria-label="Close settings dialog">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+
+    <div>
+      <label class="field-label" for="endpoint-url">Server URL</label>
+      <input id="endpoint-url" type="url" placeholder="https://your-tunnel.trycloudflare.com" autocomplete="off" spellcheck="false" autofocus>
+      <span class="muted field-hint">Paste the <code>trycloudflare.com</code> URL printed by the notebook's last cell. <span lang="bn">নোটবুকের শেষ সেল থেকে পাওয়া URL এখানে দিন।</span></span>
+    </div>
+
+    <div>
+      <label class="field-label" for="api-key-input">Access token <span class="muted">(printed by the notebook)</span></label>
+      <div class="input-with-addon">
+        <input id="api-key-input" type="password" placeholder="Paste the access token" autocomplete="off" spellcheck="false">
+        <button type="button" id="toggle-key-vis" class="input-addon-btn" aria-label="Show or hide API key">Show</button>
+      </div>
+    </div>
+
+    <div class="field-hint-row">
+      <a class="help-link" href="https://github.com/InfinityAbir/GolpoGraph-Voice-Studio#quick-start" target="_blank" rel="noopener noreferrer">Setup guide</a>
+      <button type="button" id="use-demo-btn" class="chip hidden" title="Fill in the built-in offline demo engine (synthetic tones, no GPU)">Use demo engine</button>
+    </div>
+
+    <div id="settings-alert" class="alert hidden"></div>
+
+    <div class="dialog-actions">
+      <button type="button" id="close-settings-btn" class="btn">Close</button>
+      <button type="button" id="connect-btn" class="btn primary">Connect &amp; Test</button>
+    </div>
+  </dialog>
+
+  <!-- Clone Voice Modal -->
+  <dialog id="clone-dialog" closedby="any" aria-labelledby="clone-title">
+    <div class="dialog-head">
+      <div class="dialog-title-row">
+        <div class="panel-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/>
+          </svg>
+        </div>
+        <div>
+          <h2 id="clone-title">Clone a Voice (Zero-Shot)</h2>
+          <div class="muted">Register a custom voice from a 3–10s audio clip · only clone voices you have permission to use</div>
+        </div>
+      </div>
+      <button type="button" id="close-clone-x" class="btn icon-only" aria-label="Close voice clone dialog">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+
+    <div>
+      <label class="field-label" for="clone-id">New Voice Name</label>
+      <input id="clone-id" type="text" placeholder="my_narrator" autofocus>
+    </div>
+
+    <div>
+      <label class="field-label" for="clone-file">Reference Audio (3–10s clean speech: WAV, FLAC, MP3, M4A)</label>
+      <div id="clone-dropzone" class="dropzone">
+        <input id="clone-file" type="file" accept=".wav,.flac,.mp3,.m4a,.ogg,.webm,audio/*">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent);" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+        <div id="clone-file-name" class="dropzone-title">Tap or drop audio here (WAV, FLAC, MP3, M4A)</div>
+        <div id="clone-file-meta" class="muted">Auto-converted to 24 kHz mono · Best: 4–8s clean single voice</div>
+      </div>
+      <audio id="clone-preview-audio" preload="metadata"></audio>
+      <div id="clone-player-bar" class="studio-player hidden" style="margin-top: 8px;" role="group" aria-label="Reference audio preview">
+        <button type="button" id="clone-play-btn" class="player-play-circle" aria-label="Play reference audio">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v14l11-7-11-7Z"/></svg>
+        </button>
+        <span id="clone-player-time" class="player-time">0:00 / 0:00</span>
+        <input id="clone-player-seek" class="player-seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Seek reference audio">
+      </div>
+    </div>
+
+    <div>
+      <label class="field-label" for="clone-text">Exact Transcript of Reference Audio</label>
+      <textarea id="clone-text" style="min-height: 76px; flex: 0;" placeholder="অডিও ক্লিপে ঠিক যা বলা হয়েছে তা হুবহু লিখুন..."></textarea>
+    </div>
+
+    <div class="grid-2">
+      <div>
+        <label class="field-label" for="clone-lang">Reference Language</label>
+        <div class="select-wrap">
+          <select id="clone-lang" name="clone_lang" class="custom-select">
+            <button type="button"><selectedcontent></selectedcontent></button>
+            <option value="bn" selected>Bengali (bn)</option>
+            <option value="en">English (en)</option>
+            <option value="hi">Hindi (hi)</option>
+            <option value="as">Assamese (as)</option>
+            <option value="gu">Gujarati (gu)</option>
+            <option value="kn">Kannada (kn)</option>
+            <option value="ml">Malayalam (ml)</option>
+            <option value="mr">Marathi (mr)</option>
+            <option value="or">Odia (or)</option>
+            <option value="pa">Punjabi (pa)</option>
+            <option value="ta">Tamil (ta)</option>
+            <option value="te">Telugu (te)</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label class="field-label" for="clone-mode">Cloning Accuracy Mode</label>
+        <div class="select-wrap">
+          <select id="clone-mode" name="clone_mode" class="custom-select">
+            <button type="button"><selectedcontent></selectedcontent></button>
+            <option value="icl_spk" selected>Best Accuracy (Prompt + Embedding)</option>
+            <option value="icl">Audio Prompt Only (ICL)</option>
+            <option value="spk">Speaker Embedding Only (No Transcript)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div id="clone-alert" class="alert hidden"></div>
+
+    <div class="dialog-actions">
+      <button type="button" id="close-clone-btn" class="btn">Cancel</button>
+      <button type="button" id="submit-clone-btn" class="btn primary">Register Voice</button>
+    </div>
+  </dialog>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

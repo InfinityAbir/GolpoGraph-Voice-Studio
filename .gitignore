@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+
+# Generated audio and personal scripts stay on your machine
+outputs/
+*.wav
+*_tts.txt
+
+# Secrets / local config
+.env
+.env.*
+*.log
+
+# Editor / tooling
+.claude/
+.vscode/
+.idea/
