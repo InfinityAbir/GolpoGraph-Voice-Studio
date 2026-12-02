@@ -440,6 +440,7 @@
     S.sceneId = S.project.scenes[0]?.id || null;
     $("story-name").textContent = S.project.name;
     $("lang-select").value = S.project.lang || "bn";
+    S.folderLoaded = null;
     renderVoices(); renderScenes(); syncDesk(); syncFolderUI();
   }
 
@@ -534,9 +535,50 @@
             : h("button", { type: "button", class: "mini", title: "Delete scene", "aria-label": "Delete scene", html: ICON.trash, onclick: (e) => { e.stopPropagation(); armDelete(sc.id); } })));
     }));
     const needing = p.scenes.filter((s) => s.text.trim() && sceneState(s) !== "ready").length;
-    $("gen-all-label").textContent = needing ? `Generate all (${needing})` : "Generate all";
-    $("gen-all-btn").disabled = S.busy || p.scenes.length < 1;
+    S.needing = needing;
+    syncButtons();
   }
+
+  /* Buttons only offer what would actually change something. */
+  const SAVED_KEY = (id) => `golpograph_saved_${id}`;
+  function savedMap() {
+    try { return JSON.parse(localStorage.getItem(SAVED_KEY(S.project.id)) || "{}"); } catch { return {}; }
+  }
+  function sceneHasAudio(sc) { return !!(sc.take && takeByName(sc.take)); }
+  function syncButtons() {
+    const p = S.project;
+    if (!p) return;
+    const needing = S.needing || 0;
+    const sc = scene();
+    const st = sc ? sceneState(sc) : "empty";
+
+    // Generate scene: stays available (every take sounds a little different), but says so when nothing changed.
+    $("gen-label").textContent = st === "ready" ? "Regenerate" : "Generate scene";
+    $("gen-btn").disabled = !sc || !sc.text.trim();
+    $("gen-btn").title = st === "ready" ? "Audio is up to date. Regenerate for a fresh take of the same text." : "";
+    $("gen-btn").classList.toggle("primary", st !== "ready");
+
+    // Generate all: only when some scene has no audio or changed.
+    $("gen-all-label").textContent = needing ? `Generate all (${needing})` : "Generate all";
+    $("gen-all-btn").disabled = S.busy || needing === 0;
+    $("gen-all-btn").title = needing ? "Generate every scene that has no audio yet or has changed" : "Every scene already has up-to-date audio";
+
+    // Load scripts: needs a folder, and nothing to do right after loading it (until the path changes or you come back to this tab).
+    const folder = ($("folder-input").value || "").trim();
+    const loaded = !!folder && S.folderLoaded === folder;
+    $("folder-load-btn").disabled = !folder || loaded;
+    $("folder-load-btn").title = !folder ? "Enter the video folder path first" : loaded ? "Already loaded. Change the path, or come back to this tab after editing the files, to load again." : "";
+
+    // Save voices: needs audio that has not been saved to this folder yet.
+    const saved = savedMap();
+    const withAudio = p.scenes.filter(sceneHasAudio);
+    const unsaved = withAudio.filter((x) => saved[x.id] !== `${folder}|${x.take}`);
+    $("folder-save-btn").disabled = !folder || withAudio.length === 0 || unsaved.length === 0;
+    $("folder-save-btn").title = !folder ? "Enter the video folder path first"
+      : withAudio.length === 0 ? "Generate some audio first"
+      : unsaved.length === 0 ? "Everything is already saved to this folder" : "";
+  }
+  window.addEventListener("focus", () => { if (S.folderLoaded) { S.folderLoaded = null; syncButtons(); } });
 
   let armedDelete = null;
   function armDelete(id) {
@@ -616,6 +658,7 @@
     pill.textContent = STATE_LABEL[st];
     updateStats();
     syncDeliveryUI();
+    syncButtons();
   }
 
   input.addEventListener("input", () => {
@@ -1360,12 +1403,14 @@
     const f = S.project?.folder || "";
     if (document.activeElement !== $("folder-input")) $("folder-input").value = f;
     $("folder-short").textContent = folderLabel(f);
+    syncButtons();
   }
   $("folder-input").addEventListener("input", (e) => {
     if (!S.project) return;
     S.project.folder = e.target.value.trim();
     $("folder-short").textContent = folderLabel(S.project.folder);
-    scheduleSave();
+    S.folderLoaded = null;
+    scheduleSave(); syncButtons();
   });
 
   $("folder-load-btn").addEventListener("click", async () => {
@@ -1384,6 +1429,7 @@
       S.project.scenes = scenes;
       S.project.folder = res.folder;
       S.sceneId = scenes[0].id;
+      S.folderLoaded = $("folder-input").value.trim();
       scheduleSave(); renderScenes(); syncDesk(); syncFolderUI();
       toast(`Loaded ${scenes.length} part${scenes.length === 1 ? "" : "s"} from the folder${moods ? `, with ${moods} mood tags added` : ""}.`, "ok", 6000);
     } catch (err) { toast(err.message, "err", 7000); }
@@ -1402,6 +1448,13 @@
       }
       const written = res.files.filter((f) => f.mp3_status === "written").map((f) => f.mp3);
       const still = res.files.filter((f) => f.mp3_status === "kept_existing").map((f) => f.mp3);
+      if (!still.length) {
+        const folder = $("folder-input").value.trim();
+        const map = savedMap();
+        for (const x of S.project.scenes) if (sceneHasAudio(x)) map[x.id] = `${folder}|${x.take}`;
+        localStorage.setItem(SAVED_KEY(S.project.id), JSON.stringify(map));
+        syncButtons();
+      }
       const parts = [];
       if (written.length) parts.push(`Saved ${written.join(", ")}`);
       if (still.length) parts.push(`kept existing ${still.join(", ")}`);
@@ -1482,5 +1535,120 @@
     pollUpdate();
     setTimeout(pollUpdate, 20000); // the first background check finishes a few seconds after start
   }
+  /* ------------------------------------------------------------------ themed dropdowns
+     The browser's own <select> list ignores the app's theme, so each select is mirrored by a button + list
+     that does. The real <select> stays in the page (hidden) as the single source of truth. */
+  function enhanceSelect(select) {
+    if (!select || select.dataset.dd) return;
+    select.dataset.dd = "1";
+    const wrap = h("div", { class: "dd" });
+    const btn = h("button", { type: "button", class: "dd-btn", "aria-haspopup": "listbox", "aria-expanded": "false" });
+    const label = h("span", { class: "dd-label" });
+    btn.append(label);
+    const list = h("div", { class: "dd-list", role: "listbox", tabindex: "-1", hidden: true });
+    select.parentNode.insertBefore(wrap, select);
+    wrap.append(btn, list, select);
+    select.classList.add("visually-hidden");
+    select.tabIndex = -1;
+    select.setAttribute("aria-hidden", "true");
+    if (select.getAttribute("aria-label")) btn.setAttribute("aria-label", select.getAttribute("aria-label"));
+    if (select.id) btn.id = `${select.id}-dd`;
+    let active = -1;
+    let typed = "", typedAt = 0;
+
+    const options = () => [...select.options];
+    function syncLabel() {
+      const o = select.options[select.selectedIndex];
+      label.textContent = o ? o.textContent : "";
+      btn.disabled = select.disabled;
+    }
+    function build() {
+      list.textContent = "";
+      options().forEach((o, i) => {
+        list.append(h("div", { class: "dd-opt", role: "option", "data-i": String(i), "aria-selected": String(i === select.selectedIndex), text: o.textContent }));
+      });
+      syncLabel();
+    }
+    function setActive(i, scroll = true) {
+      const items = [...list.children];
+      if (!items.length) return;
+      active = Math.max(0, Math.min(items.length - 1, i));
+      items.forEach((el, k) => el.classList.toggle("is-active", k === active));
+      if (scroll) items[active].scrollIntoView({ block: "nearest" });
+    }
+    function place() {
+      const r = btn.getBoundingClientRect();
+      const below = window.innerHeight - r.bottom - 12;
+      const above = r.top - 12;
+      const up = below < 180 && above > below;
+      list.style.minWidth = `${Math.max(r.width, 160)}px`;
+      list.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - Math.max(r.width, 160) - 8))}px`;
+      list.style.maxHeight = `${Math.max(120, Math.min(320, up ? above : below))}px`;
+      if (up) { list.style.top = ""; list.style.bottom = `${window.innerHeight - r.top + 4}px`; }
+      else { list.style.bottom = ""; list.style.top = `${r.bottom + 4}px`; }
+    }
+    function open() {
+      if (btn.disabled || !list.hidden) return;
+      build();
+      list.hidden = false;
+      btn.setAttribute("aria-expanded", "true");
+      place();
+      setActive(select.selectedIndex);
+      document.addEventListener("pointerdown", outside, true);
+      window.addEventListener("resize", close);
+      document.addEventListener("scroll", onScroll, true);
+    }
+    function close(focusBtn = false) {
+      if (list.hidden) return;
+      list.hidden = true;
+      btn.setAttribute("aria-expanded", "false");
+      document.removeEventListener("pointerdown", outside, true);
+      window.removeEventListener("resize", close);
+      document.removeEventListener("scroll", onScroll, true);
+      if (focusBtn === true) btn.focus();
+    }
+    function outside(e) { if (!wrap.contains(e.target)) close(); }
+    function onScroll(e) { if (!list.contains(e.target)) close(); }
+    function choose(i) {
+      const changed = select.selectedIndex !== i;
+      select.selectedIndex = i;
+      syncLabel();
+      close(true);
+      if (changed) select.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+
+    btn.addEventListener("click", () => (list.hidden ? open() : close(true)));
+    list.addEventListener("pointermove", (e) => { const o = e.target.closest(".dd-opt"); if (o) setActive(Number(o.dataset.i), false); });
+    list.addEventListener("click", (e) => { const o = e.target.closest(".dd-opt"); if (o) choose(Number(o.dataset.i)); });
+    btn.addEventListener("keydown", (e) => {
+      const isOpen = !list.hidden;
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        if (!isOpen) open(); else setActive(active + (e.key === "ArrowDown" ? 1 : -1));
+      } else if (e.key === "Home" || e.key === "End") {
+        if (isOpen) { e.preventDefault(); setActive(e.key === "Home" ? 0 : list.children.length - 1); }
+      } else if (e.key === "Enter" || e.key === " ") {
+        if (isOpen) { e.preventDefault(); choose(active); } else if (e.key === " ") { e.preventDefault(); open(); }
+      } else if (e.key === "Escape" || e.key === "Tab") {
+        if (isOpen) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); } close(e.key === "Escape"); }
+      } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const now = Date.now();
+        typed = now - typedAt > 700 ? e.key.toLowerCase() : typed + e.key.toLowerCase();
+        typedAt = now;
+        const i = options().findIndex((o) => o.textContent.trim().toLowerCase().startsWith(typed));
+        if (i >= 0) { if (isOpen) setActive(i); else { select.selectedIndex = i; syncLabel(); select.dispatchEvent(new Event("change", { bubbles: true })); } }
+      }
+    });
+
+    // Keep the mirror in sync when code changes the select (options rebuilt, value set, enabled/disabled).
+    new MutationObserver(() => { syncLabel(); if (!list.hidden) build(); }).observe(select, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
+    const desc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
+    Object.defineProperty(select, "value", { configurable: true, get() { return desc.get.call(this); }, set(v) { desc.set.call(this, v); syncLabel(); } });
+    select.addEventListener("change", syncLabel);
+    build();
+  }
+  ["scene-voice", "lang-select", "clone-lang", "clone-mode"].forEach((id) => enhanceSelect($(id)));
+
+
   boot();
 })();
