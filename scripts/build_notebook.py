@@ -64,8 +64,10 @@ bash_script = r\'\'\'
 set -e
 mkdir -p /tmp/hf_cache /tmp/triton_cache
 
-if [ ! -d /tmp/maya3/.git ]; then
+# A failed earlier run (e.g. Internet was Off) can leave an empty /tmp/maya3, so test for real files.
+if [ ! -f /tmp/maya3/pyproject.toml ]; then
     echo "Fetching MayaResearch/maya2-native @ $MAYA_REF ..."
+    rm -rf /tmp/maya3
     mkdir -p /tmp/maya3 && cd /tmp/maya3
     git init -q
     git remote add origin https://github.com/MayaResearch/maya2-native
@@ -75,8 +77,9 @@ else
     echo "/tmp/maya3 already exists."
 fi
 
-if [ ! -d /tmp/golpograph/.git ]; then
+if [ ! -f /tmp/golpograph/golpograph/auth_proxy.py ]; then
     echo "Fetching GolpoGraph Voice Studio helper code..."
+    rm -rf /tmp/golpograph
     git clone -q --depth 1 "$STUDIO_REPO" /tmp/golpograph
 fi
 
