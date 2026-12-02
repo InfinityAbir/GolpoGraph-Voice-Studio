@@ -49,6 +49,7 @@ from .client import (
     validate_base_url,
 )
 from .export import mp3_available, wav_to_mp3
+from . import moods
 from .moods import suggest_moods
 from .projects import ProjectStore
 from .subtitles import to_srt, to_vtt
@@ -929,7 +930,9 @@ class StudioHandler(BaseHTTPRequestHandler):
         text = str(body.get("text") or "")
         if len(text) > MAX_SCRIPT_CHARS:
             raise ValueError(f"Script is too long ({len(text):,} characters; limit {MAX_SCRIPT_CHARS:,}).")
-        self._send_json(HTTPStatus.OK, suggest_moods(text, force=bool(body.get("force"))))
+        self._send_json(HTTPStatus.OK, suggest_moods(
+            text, force=bool(body.get("force")),
+            allow=moods.TAGS if body.get("include_sad") else tuple(t for t in moods.TAGS if t != "sad")))
 
     def _api_save_pronunciations(self, body: dict) -> None:
         entries = self.state.save_pronunciations(body.get("entries"))

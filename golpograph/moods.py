@@ -137,8 +137,12 @@ def _is_narration(line: str) -> bool:
     return bool(re.search(r"[A-Za-zঀ-৿]", stripped))
 
 
-def suggest_moods(text: str, force: bool = False) -> dict:
-    """Return ``{"text", "added", "counts", "skipped"}``; ``text`` is the script with tags inserted."""
+def suggest_moods(text: str, force: bool = False, allow: tuple[str, ...] = TAGS) -> dict:
+    """Return ``{"text", "added", "counts", "skipped"}``; ``text`` is the script with tags inserted.
+
+    ``allow`` limits which tags may be added (``[sad]`` makes Maya2 speak noticeably slower, so the studio
+    leaves it out unless asked)."""
+    allow = tuple(t for t in TAGS if t in allow) or TAGS
     existing = len(_EXISTING_TAG.findall(text))
     if existing >= HAND_TAGGED_AT and not force:
         return {"text": text, "added": 0, "counts": {}, "skipped": "already_tagged"}
@@ -176,7 +180,7 @@ def suggest_moods(text: str, force: bool = False) -> dict:
             if added >= budget or position - last_index <= MIN_GAP:
                 continue
             scores = _score(sentence)
-            tag = max(TAGS, key=lambda t: scores[t])
+            tag = max(allow, key=lambda t: scores[t])
             if scores[tag] < THRESHOLD[tag] or position - last_seen.get(tag, -10**6) <= SAME_TAG_GAP:
                 continue
             lead = len(sentence) - len(sentence.lstrip())

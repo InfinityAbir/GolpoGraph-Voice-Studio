@@ -101,7 +101,7 @@
     takes: [], current: null, pendingTake: null,
     busy: false, cancel: false, jobId: null, workingSceneId: null,
     streamer: null, rate: 1, muted: false,
-    delivery: { preset: "balanced", temp: 0.9, topp: 1, rep: 0.8, pause: 250, maxChars: 1200, seed: "", normalize: true, dict: true, autoMood: true },
+    delivery: { preset: "balanced", temp: 0.9, topp: 1, rep: 0.8, pause: 250, maxChars: 1200, seed: "", normalize: true, dict: true, autoMood: true, sadMood: false },
   };
 
   try { Object.assign(S.delivery, JSON.parse(localStorage.getItem(K.delivery) || "{}")); } catch { /* ignore */ }
@@ -367,7 +367,7 @@
     const d = S.delivery;
     $("temp-range").value = d.temp; $("topp-range").value = d.topp; $("rep-range").value = d.rep;
     $("pause-range").value = d.pause; $("max-chars").value = d.maxChars; $("seed-input").value = d.seed;
-    $("normalize-check").checked = d.normalize; $("dict-check").checked = d.dict; $("automood-check").checked = d.autoMood !== false;
+    $("normalize-check").checked = d.normalize; $("dict-check").checked = d.dict; $("automood-check").checked = d.autoMood !== false; $("sadmood-check").checked = !!d.sadMood;
     $("temp-val").textContent = Number(d.temp).toFixed(2);
     $("topp-val").textContent = Number(d.topp).toFixed(2);
     $("rep-val").textContent = Number(d.rep).toFixed(2);
@@ -392,6 +392,7 @@
   $("normalize-check").addEventListener("change", (e) => { S.delivery.normalize = e.target.checked; saveDelivery(); });
   $("dict-check").addEventListener("change", (e) => { S.delivery.dict = e.target.checked; saveDelivery(); });
   $("automood-check").addEventListener("change", (e) => { S.delivery.autoMood = e.target.checked; saveDelivery(); });
+  $("sadmood-check").addEventListener("change", (e) => { S.delivery.sadMood = e.target.checked; saveDelivery(); });
 
   /* ------------------------------------------------------------------ stories (projects) */
   let saveTimer = null;
@@ -723,7 +724,7 @@
   const MOOD_NAMES = { sad: "sad", excited: "excited", whispers: "whisper", laughs: "laugh", sighs: "sigh" };
 
   async function suggestMoods(text, force = false) {
-    try { return await api("/api/auto-mood", { method: "POST", body: { text, force } }); }
+    try { return await api("/api/auto-mood", { method: "POST", body: { text, force, include_sad: !!S.delivery.sadMood } }); }
     catch (err) { toast(`Auto-mood is unavailable: ${err.message}`, "err"); return { text, added: 0, counts: {}, skipped: "error" }; }
   }
   const moodSummary = (res) => Object.entries(res.counts).map(([k, v]) => `${v} ${MOOD_NAMES[k] || k}`).join(", ");

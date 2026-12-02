@@ -192,9 +192,13 @@ class FolderAndUpdateEndpointTests(unittest.TestCase):
         cls.tmp.cleanup()
 
     def test_auto_mood_endpoint(self):
-        status, data = jreq(self.port, "POST", "/api/auto-mood", {"text": "বাবার মৃত্যুর পর মা কাঁদলেন।"})
+        text = "বাবার মৃত্যুর পর মা কাঁদলেন।"
+        status, data = jreq(self.port, "POST", "/api/auto-mood", {"text": text})
         self.assertEqual(status, 200)
+        self.assertEqual(data["added"], 0)  # [sad] is off unless asked for (it slows the voice)
+        status, data = jreq(self.port, "POST", "/api/auto-mood", {"text": text, "include_sad": True})
         self.assertEqual(data["added"], 1)
+        self.assertIn("[sad]", data["text"])
 
     def test_folder_scan_endpoint(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -220,3 +224,19 @@ class FolderAndUpdateEndpointTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SadTagOptionTests(unittest.TestCase):
+    TEXT = "\n".join(
+        ["সে খুব ভয় পেয়ে কাঁদতে লাগল, কান্নায় তার বুক ভেঙে যাচ্ছিল।"]
+        + ["আজ আবহাওয়া ভালো ছিল এবং সবাই কাজে গেল।"] * 4
+        + ["সে খুব দুঃখ পেল এবং চোখের জল ফেলল।"]
+        + ["আজ আবহাওয়া ভালো ছিল এবং সবাই কাজে গেল।"] * 4
+    )
+
+    def test_sad_can_be_excluded(self):
+        allowed = suggest_moods(self.TEXT, allow=("excited", "whispers", "laughs", "sighs"))
+        self.assertNotIn("[sad]", allowed["text"])
+
+    def test_sad_still_available_by_default(self):
+        self.assertIn("[sad]", suggest_moods(self.TEXT)["text"])
