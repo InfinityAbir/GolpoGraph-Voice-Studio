@@ -316,7 +316,12 @@
   const RECENT_KEY = "golpograph_recent_voices";
   const RECENT_MAX = 4;
   function storedRecent() {
-    try { const list = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]"); return Array.isArray(list) ? list.filter((x) => typeof x === "string") : []; } catch { return []; }
+    let list = [];
+    try { const raw = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]"); if (Array.isArray(raw)) list = raw.filter((x) => typeof x === "string"); } catch { /* start fresh */ }
+    if (list.length) return list;
+    // nothing remembered yet: fall back to the story voice and the voices of the newest takes
+    const seen = [S.project?.voice, ...S.takes.map((t) => t.voice)].filter(Boolean);
+    return [...new Set(seen)].slice(0, RECENT_MAX);
   }
   function noteRecent(id) {
     if (!id) return;
@@ -1227,6 +1232,7 @@
     try { S.takes = (await api("/api/takes")).takes; } catch { /* keep the old list */ }
     renderTakes();
     renderScenes();
+    renderVoices();
   }
 
   let armedTake = null;
