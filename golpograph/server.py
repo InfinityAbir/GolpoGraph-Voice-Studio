@@ -11,8 +11,11 @@ import argparse
 import ipaddress
 import json
 import logging
+import os
 import re
 import socket
+import subprocess
+import sys
 import threading
 import time
 import urllib.parse
@@ -23,8 +26,18 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import __version__
-from .audio import SAMPLE_RATE, SAMPLE_WIDTH, clean_pcm_chunk, pcm_duration, pcm_to_wav_bytes, silence, wav_duration, write_wav
+from . import __version__, storyfolder, updater
+from .audio import (
+    SAMPLE_RATE,
+    SAMPLE_WIDTH,
+    clean_pcm_chunk,
+    pcm_duration,
+    pcm_to_wav_bytes,
+    read_wav_pcm,
+    silence,
+    wav_duration,
+    write_wav,
+)
 from .client import (
     LANGUAGES,
     TTSError,
@@ -35,7 +48,11 @@ from .client import (
     synthesize_chunk_pcm,
     validate_base_url,
 )
-from .text import split_script_into_chunks
+from .export import mp3_available, wav_to_mp3
+from .moods import suggest_moods
+from .projects import ProjectStore
+from .subtitles import to_srt, to_vtt
+from .text import apply_pronunciations, clean_pronunciations, split_script_into_chunks
 
 log = logging.getLogger("golpograph")
 
@@ -108,6 +125,28 @@ class StudioState:
         self.preview_lock = threading.Lock()
         self.preview_cache: "OrderedDict[tuple[str, str, str], bytes]" = OrderedDict()
         self.allowed_hosts = {"localhost", socket.gethostname().lower()}
+        self.projects = ProjectStore(self.output_dir)
+        self.update_info: dict = {"checked_at": None, "available": False, "current": __version__, "error": None}
+        self.argv: list[str] | None = None  # set by main(): lets the UI restart the studio after an update
+
+    # -- pronunciation dictionary ----------------------------------------
+    @property
+    def dictionary_path(self) -> Path:
+        return self.output_dir / "pronunciations.json"
+
+    def load_pronunciations(self) -> list[dict]:
+        try:
+            return clean_pronunciations(json.loads(self.dictionary_path.read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            return []
+
+    def save_pronunciations(self, entries) -> list[dict]:
+        cleaned = clean_pronunciations(entries)
+        self.output_dir.mkdir(parents=True, exist_ok=True)
+        tmp = self.dictionary_path.with_name("pronunciations.json.tmp")
+        tmp.write_text(json.dumps(cleaned, ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp.replace(self.dictionary_path)
+        return cleaned
 
     # -- jobs ------------------------------------------------------------
     def new_job(self, voice: str) -> str:
@@ -205,6 +244,9 @@ class StudioState:
             "chars": meta.get("chars"),
             "duration_s": duration,
             "elapsed_s": meta.get("elapsed_s"),
+            "title": meta.get("title", ""),
+            "kind": meta.get("kind", "take"),
+            "has_subtitles": bool(meta.get("segments")),
             "size_bytes": stat.st_size,
             "created": datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(),
             "audio_url": f"/api/audio/{quoted}",
@@ -217,6 +259,26 @@ class StudioState:
         files = [p for p in self.output_dir.glob("*.wav") if SAFE_FILENAME_RE.match(p.name) and p.is_file()]
         files.sort(key=lambda p: p.stat().st_mtime, reverse=True)
         return [self.take_info(p) for p in files[:TAKES_LIMIT]]
+
+    def read_meta(self, path: Path) -> dict:
+        try:
+            loaded = json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))
+            return loaded if isinstance(loaded, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    def mp3_path(self, wav: Path) -> Path:
+        return self.output_dir / "mp3" / f"{wav.stem}.mp3"
+
+    def write_take(self, filename: str, pcm: bytes, meta: dict) -> Path:
+        """Save a finished take (WAV + JSON sidecar)."""
+        out_path = self.output_dir / filename
+        write_wav(out_path, pcm)
+        try:
+            out_path.with_suffix(".json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+        except OSError:
+            log.warning("Could not write sidecar metadata for %s", filename)
+        return out_path
 
     def resolve_take(self, filename: str) -> Path | None:
         if not SAFE_FILENAME_RE.match(filename):
@@ -264,6 +326,9 @@ def _run_generation_job(state: StudioState, job_id: str, params: dict) -> None:
         gap = silence(pause_ms)
         tail_guard = int(SAMPLE_RATE * 0.32) * SAMPLE_WIDTH
         pcm_parts: list[bytes] = []
+        segments: list[dict] = []
+        pron = state.load_pronunciations() if params.get("use_dictionary", True) else []
+        pcm_len = 0
 
         for idx, (chunk_text, is_para_end) in enumerate(chunks, start=1):
             if cancelled():
@@ -271,9 +336,10 @@ def _run_generation_job(state: StudioState, job_id: str, params: dict) -> None:
             raw = bytearray()
             emitted = 0
             first_emit = True
+            spoken_text = apply_pronunciations(chunk_text, pron)[:4000]
 
             for frame in iter_chunk_pcm_frames(
-                base_url=base_url, text=chunk_text, voice=voice, lang=lang, api_key=api_key, **sampling
+                base_url=base_url, text=spoken_text, voice=voice, lang=lang, api_key=api_key, **sampling
             ):
                 if cancelled():
                     return
@@ -294,12 +360,20 @@ def _run_generation_job(state: StudioState, job_id: str, params: dict) -> None:
                 tail = clean_pcm_chunk(bytes(raw[emitted:]), fade_in_ms=10.0 if first_emit else 0.0, fade_out_ms=15.0)
                 state.append_stream(stream, tail)
 
-            pcm_parts.append(clean_pcm_chunk(bytes(raw)))
+            cleaned = clean_pcm_chunk(bytes(raw))
+            pcm_parts.append(cleaned)
+            segments.append({
+                "text": chunk_text,
+                "start": round(pcm_duration(pcm_len), 3),
+                "end": round(pcm_duration(pcm_len + len(cleaned)), 3),
+            })
+            pcm_len += len(cleaned)
 
             if idx < len(chunks) and gap:
                 pause = gap if is_para_end else gap[: (len(gap) // 2) & ~1]
                 if pause:
                     pcm_parts.append(pause)
+                    pcm_len += len(pause)
                     state.append_stream(stream, pause)
 
             state.update_job(job_id, done_chunks=idx)
@@ -311,33 +385,23 @@ def _run_generation_job(state: StudioState, job_id: str, params: dict) -> None:
         safe_voice = re.sub(r"[^A-Za-z0-9_-]+", "_", voice).strip("_") or "voice"
         stamp = time.strftime("%Y%m%d_%H%M%S")
         filename = f"golpograph_{stamp}_{safe_voice}_{job_id[:6]}.wav"
-        out_path = state.output_dir / filename
-        write_wav(out_path, combined)
-
         duration_s = round(pcm_duration(len(combined)), 2)
         elapsed_s = round(time.perf_counter() - t_start, 2)
-        try:
-            out_path.with_suffix(".json").write_text(
-                json.dumps(
-                    {
-                        "voice": voice,
-                        "lang": lang or "auto",
-                        "text_preview": " ".join(text.split())[:160],
-                        "chars": len(text),
-                        "duration_s": duration_s,
-                        "elapsed_s": elapsed_s,
-                        "temperature": sampling["temperature"],
-                        "top_p": sampling["top_p"],
-                        "repetition_penalty": sampling["repetition_penalty"],
-                        "seed": sampling["seed"],
-                    },
-                    ensure_ascii=False,
-                    indent=2,
-                ),
-                encoding="utf-8",
-            )
-        except OSError:
-            log.warning("Could not write sidecar metadata for %s", filename)
+        state.write_take(filename, combined, {
+            "kind": "take",
+            "title": " ".join(str(params.get("title") or "").split())[:120],
+            "voice": voice,
+            "lang": lang or "auto",
+            "text_preview": " ".join(text.split())[:160],
+            "chars": len(text),
+            "duration_s": duration_s,
+            "elapsed_s": elapsed_s,
+            "temperature": sampling["temperature"],
+            "top_p": sampling["top_p"],
+            "repetition_penalty": sampling["repetition_penalty"],
+            "seed": sampling["seed"],
+            "segments": segments,
+        })
 
         quoted = urllib.parse.quote(filename)
         state.update_job(
@@ -439,7 +503,7 @@ class StudioHandler(BaseHTTPRequestHandler):
         ctype = CONTENT_TYPES.get(path.suffix.lower(), "application/octet-stream")
         self._serve_bytes(path.read_bytes(), ctype)
 
-    def _serve_audio(self, path: Path, download: bool) -> None:
+    def _serve_audio(self, path: Path, download: bool, ctype: str = "audio/wav") -> None:
         total = path.stat().st_size
         start, end, status = 0, total - 1, HTTPStatus.OK
         range_hdr = (self.headers.get("Range") or "").strip()
@@ -462,7 +526,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                 return
         length = end - start + 1
         self.send_response(status)
-        self.send_header("Content-Type", "audio/wav")
+        self.send_header("Content-Type", ctype)
         self.send_header("Accept-Ranges", "bytes")
         self.send_header("Content-Length", str(length))
         self.send_header("Cache-Control", "no-cache")
@@ -546,10 +610,34 @@ class StudioHandler(BaseHTTPRequestHandler):
                 "lan": self.state.lan,
                 "output_dir": str(self.state.output_dir),
                 "languages": LANGUAGES,
+                "mp3": mp3_available(),
             })
 
         if path == "/api/takes":
             return self._send_json(HTTPStatus.OK, {"takes": self.state.list_takes()})
+
+        if path == "/api/update":
+            with self.state.lock:
+                info = dict(self.state.update_info)
+            info["disabled"] = updater.disabled()
+            info["can_restart"] = self.state.argv is not None
+            return self._send_json(HTTPStatus.OK, info)
+
+        if path == "/api/pronunciations":
+            return self._send_json(HTTPStatus.OK, {"entries": self.state.load_pronunciations()})
+
+        if path == "/api/projects":
+            return self._send_json(HTTPStatus.OK, {"projects": self.state.projects.list()})
+
+        if path.startswith("/api/projects/"):
+            doc = self.state.projects.get(path[len("/api/projects/"):].strip("/"))
+            if doc is None:
+                return self._send_json(HTTPStatus.NOT_FOUND, {"error": "Project not found"})
+            return self._send_json(HTTPStatus.OK, doc)
+
+        if path.startswith("/api/subtitles/"):
+            return self._serve_subtitles(urllib.parse.unquote(path[len("/api/subtitles/"):].strip("/")),
+                                         urllib.parse.parse_qs(parsed.query))
 
         if path.startswith("/api/jobs/") and path.endswith("/stream"):
             job_id = path[len("/api/jobs/"):-len("/stream")].strip("/")
@@ -570,7 +658,15 @@ class StudioHandler(BaseHTTPRequestHandler):
             file_path = self.state.resolve_take(filename)
             if file_path is None:
                 return self._send_json(HTTPStatus.NOT_FOUND, {"error": "Audio file not found"})
-            download = urllib.parse.parse_qs(parsed.query).get("download", ["0"])[0] == "1"
+            query = urllib.parse.parse_qs(parsed.query)
+            download = query.get("download", ["0"])[0] == "1"
+            if query.get("format", ["wav"])[0] == "mp3":
+                try:
+                    meta = self.state.read_meta(file_path)
+                    mp3 = wav_to_mp3(file_path, self.state.mp3_path(file_path), title=meta.get("title") or "")
+                except RuntimeError as exc:
+                    return self._send_json(HTTPStatus.NOT_IMPLEMENTED, {"error": str(exc)})
+                return self._serve_audio(mp3, download, ctype="audio/mpeg")
             return self._serve_audio(file_path, download)
 
         self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
@@ -588,8 +684,13 @@ class StudioHandler(BaseHTTPRequestHandler):
             try:
                 file_path.unlink()
                 file_path.with_suffix(".json").unlink(missing_ok=True)
+                self.state.mp3_path(file_path).unlink(missing_ok=True)
             except OSError as exc:
                 return self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Could not delete: {exc}"})
+            return self._send_json(HTTPStatus.OK, {"ok": True})
+        if path.startswith("/api/projects/"):
+            if not self.state.projects.delete(path[len("/api/projects/"):].strip("/")):
+                return self._send_json(HTTPStatus.NOT_FOUND, {"error": "Project not found"})
             return self._send_json(HTTPStatus.OK, {"ok": True})
         self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
 
@@ -617,7 +718,30 @@ class StudioHandler(BaseHTTPRequestHandler):
         except (ValueError, UnicodeDecodeError) as exc:
             return self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
 
+        if path.startswith("/api/projects/"):
+            rest = path[len("/api/projects/"):].strip("/")
+            project_id, _, action = rest.partition("/")
+            try:
+                if action == "export":
+                    return self._api_export_project(project_id, body)
+                if action == "save-folder":
+                    return self._api_save_folder(project_id, body)
+                if action == "":
+                    return self._api_save_project(project_id, body)
+            except KeyError:
+                return self._send_json(HTTPStatus.NOT_FOUND, {"error": "Project not found"})
+            except ValueError as exc:
+                return self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
+            return self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
+
         handlers = {
+            "/api/auto-mood": self._api_auto_mood,
+            "/api/folder/scan": self._api_folder_scan,
+            "/api/update/check": self._api_update_check,
+            "/api/update/apply": self._api_update_apply,
+            "/api/restart": self._api_restart,
+            "/api/pronunciations": self._api_save_pronunciations,
+            "/api/projects": self._api_create_project,
             "/api/connect": self._api_connect,
             "/api/ping": self._api_ping,
             "/api/clone-voice": self._api_clone_voice,
@@ -719,6 +843,157 @@ class StudioHandler(BaseHTTPRequestHandler):
                     self.state.preview_cache.popitem(last=False)
         self._serve_bytes(wav, "audio/wav", cache="no-store")
 
+    def _serve_subtitles(self, filename: str, query: dict) -> None:
+        wav = self.state.resolve_take(filename)
+        if wav is None:
+            return self._send_json(HTTPStatus.NOT_FOUND, {"error": "Take not found"})
+        segments = self.state.read_meta(wav).get("segments")
+        if not segments:
+            return self._send_json(HTTPStatus.NOT_FOUND, {"error": "This take has no timing data (it was made before subtitles existed)."})
+        fmt = query.get("format", ["srt"])[0]
+        if fmt == "vtt":
+            body, ctype, ext = to_vtt(segments), "text/vtt; charset=utf-8", "vtt"
+        else:
+            body, ctype, ext = to_srt(segments), "application/x-subrip; charset=utf-8", "srt"
+        raw = body.encode("utf-8")
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("Content-Disposition", f'attachment; filename="{wav.stem}.{ext}"')
+        self.send_header("Cache-Control", "no-store")
+        self._security_headers()
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def _api_folder_scan(self, body: dict) -> None:
+        try:
+            result = storyfolder.scan(str(body.get("folder") or ""))
+        except OSError as exc:
+            raise ValueError(f"Could not read that folder: {exc}") from exc
+        if not result["parts"]:
+            raise ValueError("No voice.txt, voice2.txt ... files with text were found in that folder.")
+        self._send_json(HTTPStatus.OK, result)
+
+    def _api_save_folder(self, project_id: str, body: dict) -> None:
+        doc = self.state.projects.get(project_id)
+        if doc is None:
+            raise KeyError(project_id)
+        items, missing = [], []
+        for number, scene in enumerate(doc.get("scenes") or [], start=1):
+            wav = self.state.resolve_take(scene.get("take") or "")
+            if wav is None:
+                if (scene.get("text") or "").strip():
+                    missing.append(number)
+                continue
+            try:
+                mp3 = wav_to_mp3(wav, self.state.mp3_path(wav), title=scene.get("title") or "")
+            except RuntimeError as exc:
+                raise ValueError(str(exc)) from exc
+            items.append({"index": number, "mp3": mp3, "text": scene.get("text", "")})
+        if not items:
+            raise ValueError("No scene has audio yet. Generate audio first.")
+        try:
+            result = storyfolder.save_voices(str(body.get("folder") or ""), items, overwrite=bool(body.get("overwrite")))
+        except OSError as exc:
+            raise ValueError(f"Could not write to that folder: {exc}") from exc
+        result["missing"] = missing
+        self._send_json(HTTPStatus.OK, {"ok": True, **result})
+
+    def _api_update_check(self, body: dict) -> None:
+        if updater.disabled():
+            raise ValueError("Updates are turned off (GOLPOGRAPH_NO_UPDATE is set).")
+        info = updater.check()
+        with self.state.lock:
+            self.state.update_info = info
+        self._send_json(HTTPStatus.OK, {"ok": True, **info})
+
+    def _api_update_apply(self, body: dict) -> None:
+        if updater.disabled():
+            raise ValueError("Updates are turned off (GOLPOGRAPH_NO_UPDATE is set).")
+        try:
+            result = updater.apply()
+        except updater.UpdateError as exc:
+            raise ValueError(str(exc)) from exc
+        with self.state.lock:
+            self.state.update_info = {**self.state.update_info, "available": False, "applied": True}
+        self._send_json(HTTPStatus.OK, {"ok": True, "restart_needed": True, **result})
+
+    def _api_restart(self, body: dict) -> None:
+        argv = self.state.argv
+        if argv is None:
+            raise ValueError("Restart is only available when the studio was started with: python -m golpograph")
+        self._send_json(HTTPStatus.OK, {"ok": True})
+        threading.Thread(target=_restart_process, args=(argv,), daemon=True).start()
+
+    def _api_auto_mood(self, body: dict) -> None:
+        text = str(body.get("text") or "")
+        if len(text) > MAX_SCRIPT_CHARS:
+            raise ValueError(f"Script is too long ({len(text):,} characters; limit {MAX_SCRIPT_CHARS:,}).")
+        self._send_json(HTTPStatus.OK, suggest_moods(text, force=bool(body.get("force"))))
+
+    def _api_save_pronunciations(self, body: dict) -> None:
+        entries = self.state.save_pronunciations(body.get("entries"))
+        self._send_json(HTTPStatus.OK, {"ok": True, "entries": entries})
+
+    def _api_create_project(self, body: dict) -> None:
+        doc = self.state.projects.create(str(body.get("name") or ""), str(body.get("voice") or ""), str(body.get("lang") or ""))
+        self._send_json(HTTPStatus.CREATED, doc)
+
+    def _api_save_project(self, project_id: str, body: dict) -> None:
+        self._send_json(HTTPStatus.OK, self.state.projects.save(project_id, body))
+
+    def _api_export_project(self, project_id: str, body: dict) -> None:
+        doc = self.state.projects.get(project_id)
+        if doc is None:
+            raise KeyError(project_id)
+        gap_ms = int(_clamp(body.get("gap_ms"), 0, 10_000, 700))
+        gap = silence(gap_ms)
+        pcm_parts: list[bytes] = []
+        segments: list[dict] = []
+        missing: list[str] = []
+        pcm_len = 0
+        scenes = doc.get("scenes") or []
+        for number, scene in enumerate(scenes, start=1):
+            wav = self.state.resolve_take(scene.get("take") or "")
+            if wav is None:
+                if (scene.get("text") or "").strip():
+                    missing.append(str(number))
+                continue
+            pcm = read_wav_pcm(wav)
+            meta = self.state.read_meta(wav)
+            offset = pcm_duration(pcm_len)
+            scene_segments = meta.get("segments") or [
+                {"text": scene.get("text", ""), "start": 0.0, "end": pcm_duration(len(pcm))}]
+            for seg in scene_segments:
+                segments.append({"text": seg.get("text", ""),
+                                 "start": round(offset + float(seg.get("start", 0)), 3),
+                                 "end": round(offset + float(seg.get("end", 0)), 3)})
+            pcm_parts.append(pcm)
+            pcm_len += len(pcm)
+            if gap and number < len(scenes):
+                pcm_parts.append(gap)
+                pcm_len += len(gap)
+        if missing:
+            raise ValueError("These scenes have no audio yet: " + ", ".join(missing) + ". Generate them first.")
+        if not pcm_parts:
+            raise ValueError("Nothing to export: generate audio for at least one scene first.")
+        if pcm_parts[-1] is gap and gap:
+            pcm_parts.pop()
+            pcm_len -= len(gap)
+        slug = re.sub(r"[^A-Za-z0-9_-]+", "_", doc.get("name", "")).strip("_")[:30] or "story"
+        filename = f"golpograph_{time.strftime('%Y%m%d_%H%M%S')}_{slug}_story_{uuid.uuid4().hex[:6]}.wav"
+        path = self.state.write_take(filename, b"".join(pcm_parts), {
+            "kind": "story",
+            "title": doc.get("name", ""),
+            "voice": "multiple" if len({s.get("voice") for s in scenes}) > 1 else (scenes[0].get("voice") or doc.get("voice") or ""),
+            "lang": doc.get("lang") or "auto",
+            "text_preview": f"{len(scenes)} scenes",
+            "chars": sum(len(s.get("text", "")) for s in scenes),
+            "duration_s": round(pcm_duration(pcm_len), 2),
+            "segments": segments,
+        })
+        self._send_json(HTTPStatus.OK, {"ok": True, "take": self.state.take_info(path)})
+
     def _api_generate(self, body: dict) -> None:
         self._endpoint(body)  # validates the URL
         text = (body.get("text") or "").strip()
@@ -732,6 +1007,15 @@ class StudioHandler(BaseHTTPRequestHandler):
         job_id = self.state.new_job(str(body.get("voice") or "Anirban"))
         threading.Thread(target=_run_generation_job, args=(self.state, job_id, body), daemon=True).start()
         self._send_json(HTTPStatus.ACCEPTED, {"job_id": job_id})
+
+
+def _restart_process(argv: list[str]) -> None:
+    """Start a fresh copy of the studio, then exit; the new copy waits for this port to be released."""
+    time.sleep(0.7)
+    args = [a for a in argv if a not in ("--update", "--no-browser")] + ["--no-browser"]
+    env = dict(os.environ, GOLPOGRAPH_RESTARTED="1")
+    subprocess.Popen(updater.relaunch_args(args), env=env)
+    os._exit(0)
 
 
 class StudioServer(ThreadingHTTPServer):
@@ -767,9 +1051,41 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output-dir", type=Path, default=None, help="Where finished WAV files are saved (default: ./outputs)")
     parser.add_argument("--no-browser", action="store_true", help="Do not open the browser automatically")
     parser.add_argument("--demo", action="store_true", help="Start a fake offline TTS engine so you can try the UI without a GPU")
-    args = parser.parse_args(argv)
+    parser.add_argument("--no-update", action="store_true", help="Do not check GitHub for a newer version (same as GOLPOGRAPH_NO_UPDATE=1)")
+    parser.add_argument("--update", action="store_true", help="Check for a newer version, install it, and exit")
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    args = parser.parse_args(raw_argv)
 
-    import os
+    if args.update:
+        info = updater.check()
+        if info["error"]:
+            print(f"Could not check for updates: {info['error']}")
+            return 1
+        if not info["available"]:
+            print(f"Already up to date (v{__version__}).")
+            return 0
+        try:
+            updater.apply()
+        except updater.UpdateError as exc:
+            print(f"Update failed: {exc}")
+            return 1
+        print(f"Updated to v{info['latest']}. Start the studio again to use it.")
+        return 0
+
+    # Pick up new versions automatically: quick check at start, install, and relaunch once.
+    auto_update = not args.no_update and not updater.disabled()
+    if auto_update and not os.environ.get("GOLPOGRAPH_UPDATED") and not os.environ.get("GOLPOGRAPH_RESTARTED"):
+        info = updater.check()
+        if info["available"]:
+            try:
+                updater.apply()
+                print(f"Updated GolpoGraph Voice Studio to v{info['latest']}. Restarting...")
+                return subprocess.call(updater.relaunch_args(raw_argv), env=dict(os.environ, GOLPOGRAPH_UPDATED="1"))
+            except updater.UpdateError as exc:
+                print(f"A new version (v{info['latest']}) is available but could not be installed: {exc}")
+        elif info["error"]:
+            print(f"(Update check skipped: {info['error']})")
+
     output_dir = args.output_dir or Path(os.environ.get("GOLPOGRAPH_OUTPUT_DIR") or Path.cwd() / "outputs")
     host = "0.0.0.0" if args.lan else args.host
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -778,7 +1094,18 @@ def main(argv: list[str] | None = None) -> int:
     if args.demo:
         demo_url = start_mock_engine(frame_delay=0.08).url
 
-    server = create_server(host, args.port, output_dir, demo_url=demo_url, lan=args.lan)
+    server = None
+    deadline = time.time() + (20 if os.environ.get("GOLPOGRAPH_RESTARTED") else 0)
+    while server is None:
+        try:
+            server = create_server(host, args.port, output_dir, demo_url=demo_url, lan=args.lan)
+        except OSError:
+            if time.time() >= deadline:
+                raise
+            time.sleep(0.4)  # the previous copy is still shutting down
+    server.state.argv = raw_argv
+    if auto_update:
+        updater.start_background_checker(server.state)
     local_host = "127.0.0.1" if host in ("0.0.0.0", "::", "") else host
     url = f"http://{local_host}:{args.port}"
     print(f"GolpoGraph Voice Studio {__version__}  ->  {url}")

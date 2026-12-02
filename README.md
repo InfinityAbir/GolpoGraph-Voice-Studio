@@ -10,7 +10,7 @@
 
 <p align="center"><b>A free, local-first voice studio for 2D animation and story-telling videos — Bengali-first, 12 languages, voice cloning, zero monthly quota.</b></p>
 
-<p align="center">Bengali voice-over • Live streaming playback • Voice cloning • 20 built-in voices • Saved takes • Phone-friendly UI</p>
+<p align="center">Bengali voice-over • Auto emotion tags • Scenes &amp; stories • MP3 / WAV / SRT export • Voice cloning • Self-updating • Phone-friendly UI</p>
 
 <p align="center">
   <img src="docs/screenshots/studio.jpg" alt="GolpoGraph Voice Studio — script editor, live player and voice controls" width="860" />
@@ -90,36 +90,51 @@ It is also my practice ground for small, dependency-free, well-tested Python ser
 
 ## Key Features
 
-### 1. Script Editor
+### 1. Script Editor & Auto Emotions
 - Bengali, English or mixed text; live character and chunk estimate
-- Upload or drag-and-drop `.txt`, `.md`, `.srt`, `.vtt`, `.csv`
-- Emotion tag chips (`[excited]`, `[whispers]`, `[laughs]`, `[sighs]`, `[sad]` are documented by Maya2; others are marked experimental)
+- Upload (one file, or several at once = one scene per file), drag-and-drop, or paste `.txt`, `.md`, `.srt`, `.vtt`, `.csv`
+- **Auto emotion tags:** upload or paste a plain script and the studio adds `[sad]`, `[excited]`, `[whispers]`, `[laughs]`, `[sighs]` where the sentence calls for it (Bengali and English cues, quote-aware, never crowds the text). Hand-tagged scripts are left alone. One click **Undo**, or switch it off.
+- Emotion tag chips (those five are documented by Maya2; the rest are marked experimental)
 - **Autosaved draft** — a refresh or crash never loses your script
 - `Ctrl`/`⌘` + `Enter` to generate
 
-### 2. Voices & Languages
+### 2. Stories, Scenes & Video Folder
+- A **story** is a list of scenes, each with its own text, voice and take; **Generate all** renders every new or changed scene in one go
+- **Video folder link:** point a story at your video folder (the one with `voice.txt`, `voice2.txt` …). **Load scripts** turns each file into a scene; **Save voices** writes `voice.mp3`, `voice2.mp3` … back beside them (mono, 44.1 kHz, 128 kbps) and never replaces an existing file without asking.
+- Whole-story export joins the scenes with adjustable silence and builds matching subtitles
+
+### 3. Pronunciation List
+- Teach the voice names and English words inside Bengali text (`AI → এআই`). Applied to the spoken text only; your saved script is never changed.
+
+### 4. Export
+- **WAV** (lossless master), **MP3** (mono 44.1 kHz 128 kbps, needs free `ffmpeg`), **SRT** and **VTT** subtitles from the real chunk timings, for one scene or the whole story
+
+### 5. Self-Updating
+- On start the studio checks this repo for a newer version, installs it and restarts itself; while running it re-checks every few hours and shows an **Update now** banner. Git clones use `git pull --ff-only`; a downloaded zip is replaced safely. Your `outputs/` are never touched. Turn it off with `--no-update` or `GOLPOGRAPH_NO_UPDATE=1`.
+
+### 6. Voices & Languages
 - **20 built-in voices** (10 female, 10 male), each with a one-click preview
 - **12 languages:** Assamese, Bengali, English, Gujarati, Hindi, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil, Telugu — plus script auto-detect
 - **Zero-shot voice cloning** with in-browser resampling to 24 kHz mono, reference-clip checks and three accuracy modes
 
-### 3. Delivery Controls
+### 7. Delivery Controls
 - Presets: *YouTube Narrator*, *Voice Clone*, *Expressive*, *Calm / Documentary*, *Custom*
 - Temperature, top-p, repetition penalty, paragraph pause, chunk size, fixed seed, text normalisation toggle
 
-### 4. Live Player & Takes
+### 8. Live Player & Takes
 - Streaming playback with pause/resume, seek, 5 playback speeds and mute
-- Download as WAV; two-step delete; play any earlier take
+- Two-step delete; play any earlier take
 - Sidecar JSON per take (voice, language, text preview, duration, render time)
 
-### 5. Connection Care
+### 9. Connection Care
 - First-run guide on the empty screen until a server is connected
 - Status pill, 45-second heartbeat and plain-language errors ("tunnel expired — re-run the last cell")
 - Light/dark theme, reduced-motion support, keyboard-friendly controls
 
-### 6. Developer Goodies
+### 10. Developer Goodies
 - Command-line client `golpograph-tts` (health, voices, clone, synthesise)
 - **`--demo` mode**: a built-in fake engine so you can try the whole UI with no GPU
-- 36 automated tests that run without a GPU; CI on Linux and Windows
+- 72 automated tests that run without a GPU; CI on Linux and Windows
 
 ---
 
@@ -157,7 +172,10 @@ It is also my practice ground for small, dependency-free, well-tested Python ser
 - `golpograph/server.py` — HTTP API for the UI, background generation jobs, live PCM streaming, take storage, Host/Origin protection
 - `golpograph/client.py` — talks to the Maya2 server (also the CLI): retries, chunked synthesis, friendly errors
 - `golpograph/audio.py` — PCM helpers: trailing-burst removal, mid-pause pop suppression, fades, WAV writing
-- `golpograph/text.py` — paragraph / sentence / word chunking (Bengali `।` aware)
+- `golpograph/text.py` — paragraph / sentence / word chunking (Bengali `।` aware), pronunciation list
+- `golpograph/moods.py` — auto emotion tags · `subtitles.py` — SRT/VTT · `export.py` — MP3 via `ffmpeg`
+- `golpograph/projects.py` — stories and scenes · `storyfolder.py` — video-folder link (`voice.txt` ⇄ `voice.mp3`)
+- `golpograph/updater.py` — self-update from GitHub (git pull or safe zip download)
 - `golpograph/auth_proxy.py` — token-checking streaming reverse proxy used by the notebook
 - `golpograph/mock_engine.py` — fake Maya2 server for `--demo` and the test-suite
 - `golpograph/static/` — `index.html`, `app.css`, `app.js`, `logo.svg`
@@ -183,6 +201,8 @@ It is also my practice ground for small, dependency-free, well-tested Python ser
 4. Step 6 prints a **Server URL** and an **Access token** — keep them handy.
 
 > Optional: add a Kaggle Secret named `GOLPOGRAPH_TOKEN` so the token stays the same every session and only the URL changes.
+>
+> **Every day?** Run all the steps once per Kaggle session, then leave Step 6 running and make as many `voice.mp3` files as you like (a session lasts up to ~12 hours). You only run the steps again when the session has stopped. The studio updates itself, but an already-imported notebook fetches the newest helper code each time Step 2 runs.
 
 **2. Start the studio on your PC**
 
@@ -244,6 +264,8 @@ Maya2 Native needs an NVIDIA GPU with 8 GB+ memory (12 GB+ recommended) and its 
 | `--lan` | studio | Listen on all interfaces (phone access); default is this PC only |
 | `--output-dir PATH` / `GOLPOGRAPH_OUTPUT_DIR` | studio | Where WAV takes are saved (default `./outputs`) |
 | `--no-browser` | studio | Don't open the browser automatically |
+| `--update` | studio | Check GitHub, install a newer version and exit |
+| `--no-update` / `GOLPOGRAPH_NO_UPDATE=1` | studio | Turn off automatic updates |
 | `--demo` | studio | Start the offline fake engine |
 | `GOLPOGRAPH_URL`, `GOLPOGRAPH_API_KEY` | CLI | Server URL and access token |
 | `GOLPOGRAPH_TOKEN` | notebook / proxy | Fixed access token (Kaggle Secret) |
@@ -277,14 +299,21 @@ GolpoGraph-Voice-Studio/
 │   ├── server.py              # studio web server + job runner
 │   ├── client.py              # Maya2 client + CLI
 │   ├── audio.py               # PCM clean-up, WAV helpers
-│   ├── text.py                # script chunking
+│   ├── text.py                # script chunking, pronunciation list
+│   ├── moods.py               # auto emotion tags
+│   ├── subtitles.py           # SRT / VTT
+│   ├── export.py              # MP3 export (ffmpeg)
+│   ├── projects.py            # stories and scenes
+│   ├── storyfolder.py         # video-folder link
+│   ├── updater.py             # self-update
+│   ├── upstream.json          # pinned Maya2 commit read by the notebook
 │   ├── auth_proxy.py          # token-protected reverse proxy
 │   ├── mock_engine.py         # fake engine for --demo and tests
 │   └── static/                # index.html, app.css, app.js, logo.svg
 ├── notebooks/
 │   └── golpograph_kaggle_server.ipynb
 ├── scripts/build_notebook.py  # regenerates the notebook
-├── tests/                     # 36 GPU-free tests
+├── tests/                     # 72 GPU-free tests
 ├── examples/sample_script.txt
 ├── docs/                      # REVIEW.md, screenshots
 ├── .github/workflows/ci.yml
@@ -307,10 +336,11 @@ The suite starts the real studio server, the auth proxy and a fake Maya2 engine 
 
 ## Roadmap
 
-- [ ] Script projects: one file per video with scene-by-scene takes and a combined export
-- [ ] Per-scene subtitle export (`.srt`) from chunk timings
-- [ ] Pronunciation dictionary for names and English words inside Bengali text
-- [ ] Optional MP3 export (when `ffmpeg` is available)
+- [x] Script projects: one story per video with scene-by-scene takes and a combined export
+- [x] Subtitle export (`.srt`, `.vtt`) from chunk timings
+- [x] Pronunciation dictionary for names and English words inside Bengali text
+- [x] MP3 export (when `ffmpeg` is available)
+- [x] Auto emotion tags, video-folder link and self-update
 - [ ] One-click Kaggle "run" link and a Hugging Face Space variant
 - [ ] Packaged release (`pipx install`) and a Windows launcher without a console window
 
@@ -339,6 +369,7 @@ The Maya2 Native model and engine are separate works by Maya Research under Apac
 
 GolpoGraph Voice Studio stands on open work — please credit it when you share what you make:
 
+- The idea of a free Kaggle-GPU + tunnel setup for Maya2 comes from an open community workflow shared by a YouTuber; this studio is my own implementation and interface, built around my video pipeline.
 - **[Maya2 Native](https://github.com/MayaResearch/maya2-native)** by Maya Research — Apache-2.0 (code and weights)
 - **Qwen3-1.7B-Base** — Apache-2.0 · **SpeechBrain ECAPA-TDNN** — Apache-2.0
 - **Kyutai Mimi** codec — CC-BY-4.0 (attribution required)

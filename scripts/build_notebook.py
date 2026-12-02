@@ -2,7 +2,9 @@
 import json
 from pathlib import Path
 
-MAYA_SHA = "c6b376868e268551d065c4206193e96257bef4a1"  # MayaResearch/maya2-native, pinned for reproducibility
+UPSTREAM = json.loads((Path(__file__).resolve().parent.parent / "golpograph" / "upstream.json").read_text(encoding="utf-8"))
+MAYA_SHA = UPSTREAM["maya_sha"]  # MayaResearch/maya2-native, pinned for reproducibility
+NOTEBOOK_VERSION = UPSTREAM["notebook_version"]
 
 
 def md(text):
@@ -53,7 +55,9 @@ for path in ["/", "/kaggle/working", "/tmp"]:
 import os, subprocess
 
 # Pinned upstream commit = reproducible. Set to "main" to try the newest upstream code.
-MAYA_REF = "{MAYA_SHA}"
+MAYA_REF = "{MAYA_SHA}"          # fallback only: the repo's golpograph/upstream.json decides
+NOTEBOOK_VERSION = {NOTEBOOK_VERSION}
+MAYA_REF_OVERRIDE = ""           # set to "main" (or a commit) to try a different upstream model version
 STUDIO_REPO = "https://github.com/InfinityAbir/GolpoGraph-Voice-Studio"
 
 os.environ["HF_HOME"] = "/tmp/hf_cache"
@@ -64,9 +68,23 @@ bash_script = r\'\'\'
 set -e
 mkdir -p /tmp/hf_cache /tmp/triton_cache
 
+# Always take the latest helper code from GitHub: this is how studio updates reach a notebook imported earlier.
+echo "Fetching the latest GolpoGraph Voice Studio helper code..."
+rm -rf /tmp/golpograph
+git clone -q --depth 1 "$STUDIO_REPO" /tmp/golpograph
+
+# The model version to install is pinned in the repo (golpograph/upstream.json); MAYA_REF_OVERRIDE wins if set.
+REPO_REF=$(python3 -c "import json;print(json.load(open('/tmp/golpograph/golpograph/upstream.json'))['maya_sha'])" 2>/dev/null || true)
+REPO_NB=$(python3 -c "import json;print(json.load(open('/tmp/golpograph/golpograph/upstream.json'))['notebook_version'])" 2>/dev/null || echo 0)
+if [ -n "$MAYA_REF_OVERRIDE" ]; then MAYA_REF="$MAYA_REF_OVERRIDE"; elif [ -n "$REPO_REF" ]; then MAYA_REF="$REPO_REF"; fi
+if [ "$REPO_NB" -gt "$NOTEBOOK_VERSION" ]; then
+    echo "NOTE: a newer notebook (v$REPO_NB) exists on GitHub. This one (v$NOTEBOOK_VERSION) still works; re-import it from the repo for new steps."
+fi
+
 # A failed earlier run (e.g. Internet was Off) can leave an empty /tmp/maya3, so test for real files.
-if [ ! -f /tmp/maya3/pyproject.toml ]; then
+if [ ! -f /tmp/maya3/pyproject.toml ] || [ "$(git -C /tmp/maya3 rev-parse HEAD 2>/dev/null)" != "$MAYA_REF" ]; then
     echo "Fetching MayaResearch/maya2-native @ $MAYA_REF ..."
+    rm -rf /tmp/maya3
     rm -rf /tmp/maya3
     mkdir -p /tmp/maya3 && cd /tmp/maya3
     git init -q
@@ -75,12 +93,6 @@ if [ ! -f /tmp/maya3/pyproject.toml ]; then
     git checkout -q FETCH_HEAD
 else
     echo "/tmp/maya3 already exists."
-fi
-
-if [ ! -f /tmp/golpograph/golpograph/auth_proxy.py ]; then
-    echo "Fetching GolpoGraph Voice Studio helper code..."
-    rm -rf /tmp/golpograph
-    git clone -q --depth 1 "$STUDIO_REPO" /tmp/golpograph
 fi
 
 if [ ! -x /tmp/maya_venv/bin/python ]; then
@@ -109,7 +121,7 @@ print('Environment ready!')
 "
 \'\'\'
 
-env = dict(os.environ, MAYA_REF=MAYA_REF, STUDIO_REPO=STUDIO_REPO)
+env = dict(os.environ, MAYA_REF=MAYA_REF, STUDIO_REPO=STUDIO_REPO, MAYA_REF_OVERRIDE=MAYA_REF_OVERRIDE, NOTEBOOK_VERSION=str(NOTEBOOK_VERSION))
 proc = subprocess.run(["bash", "-lc", bash_script], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 print(proc.stdout.strip())
 if proc.returncode != 0:

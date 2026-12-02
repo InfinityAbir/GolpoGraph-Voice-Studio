@@ -163,3 +163,14 @@ def wav_duration(path: Path) -> float | None:
             return wf.getnframes() / rate if rate else None
     except (wave.Error, EOFError, OSError):
         return None
+
+
+def read_wav_pcm(path: Path) -> bytes:
+    """Return the raw PCM of a studio WAV (24 kHz mono s16le); raises ``ValueError`` for other formats."""
+    try:
+        with wave.open(str(path), "rb") as wf:
+            if (wf.getframerate(), wf.getnchannels(), wf.getsampwidth()) != (SAMPLE_RATE, CHANNELS, SAMPLE_WIDTH):
+                raise ValueError(f"{Path(path).name} is not a 24 kHz mono 16-bit WAV.")
+            return wf.readframes(wf.getnframes())
+    except (wave.Error, EOFError, OSError) as exc:
+        raise ValueError(f"Could not read {Path(path).name}: {exc}") from exc

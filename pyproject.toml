@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "golpograph-voice-studio"
-version = "1.0.0"
+version = "1.1.0"
 description = "Free, local-first text-to-speech studio for Bengali story-telling videos, powered by Maya2 Native."
 readme = "README.md"
 requires-python = ">=3.9"

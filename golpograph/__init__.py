@@ -5,5 +5,5 @@ OpenAI-compatible Maya2 Native TTS server (for example one running on a free
 Kaggle GPU behind a Cloudflare Tunnel, or on your own NVIDIA GPU).
 """
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 __all__ = ["__version__"]
