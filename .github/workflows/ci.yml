@@ -11,7 +11,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        # ubuntu-22.04 because newer images no longer ship Python 3.9
+        os: [ubuntu-22.04, windows-latest]
         python: ["3.9", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
