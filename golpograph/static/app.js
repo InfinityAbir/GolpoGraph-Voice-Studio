@@ -162,6 +162,36 @@
     });
   }
 
+  /* Themed replacement for the browser's confirm()/prompt(): resolves true/false, or the typed text / null when `input` is set. */
+  const askDlg = $("ask-dialog");
+  function ask({ title, body = "", ok = "OK", cancel = "Cancel", danger = false, input = null }) {
+    return new Promise((resolve) => {
+      const field = $("ask-input");
+      $("ask-title").textContent = title;
+      $("ask-body").textContent = body;
+      $("ask-body").hidden = !body;
+      $("ask-ok").textContent = ok;
+      $("ask-ok").classList.toggle("danger", danger);
+      $("ask-ok").classList.toggle("primary", !danger);
+      $("ask-cancel").textContent = cancel;
+      field.hidden = !input;
+      if (input) { field.value = input.value || ""; field.placeholder = input.placeholder || ""; }
+      let result = input ? null : false;
+      const onSubmit = (e) => { e.preventDefault(); result = input ? field.value : true; askDlg.close(); };
+      const onCancel = () => askDlg.close();
+      const onClose = () => {
+        $("ask-form").removeEventListener("submit", onSubmit);
+        $("ask-cancel").removeEventListener("click", onCancel);
+        resolve(result);
+      };
+      $("ask-form").addEventListener("submit", onSubmit);
+      $("ask-cancel").addEventListener("click", onCancel);
+      askDlg.addEventListener("close", onClose, { once: true });
+      askDlg.showModal();
+      if (input) { field.focus(); field.select(); } else if (danger) $("ask-cancel").focus(); else $("ask-ok").focus();
+    });
+  }
+
   const storyMenu = $("story-menu");
   function closeMenu() { storyMenu.hidden = true; $("story-btn").setAttribute("aria-expanded", "false"); }
   $("story-btn").addEventListener("click", (e) => {
@@ -282,10 +312,33 @@
     renderVoices();
   }
 
+  /* Recently used voices: the last few the story voice was set to or a render used, newest first. */
+  const RECENT_KEY = "golpograph_recent_voices";
+  const RECENT_MAX = 4;
+  function storedRecent() {
+    try { const list = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]"); return Array.isArray(list) ? list.filter((x) => typeof x === "string") : []; } catch { return []; }
+  }
+  function noteRecent(id) {
+    if (!id) return;
+    localStorage.setItem(RECENT_KEY, JSON.stringify([id, ...storedRecent().filter((x) => x !== id)].slice(0, RECENT_MAX)));
+  }
+
   function renderVoices() {
     const grid = $("voice-grid");
     const current = S.project?.voice || "Anirban";
-    grid.replaceChildren(...S.voices.map((v) => {
+    const recent = storedRecent().map((id) => S.voices.find((v) => v.id === id)).filter(Boolean);
+    const recentIds = new Set(recent.map((v) => v.id));
+    $("voice-recent").hidden = recent.length === 0;
+    $("voice-recent-grid").replaceChildren(...recent.map((v) => voiceCard(v, current)));
+    grid.replaceChildren(...S.voices.filter((v) => !recentIds.has(v.id)).map((v) => voiceCard(v, current)));
+    // scene voice override
+    const sel = $("scene-voice");
+    const sc = scene();
+    sel.replaceChildren(h("option", { value: "", text: `Story voice (${current})` }), ...S.voices.map((v) => h("option", { value: v.id, text: v.id })));
+    sel.value = sc?.voice || "";
+  }
+
+  function voiceCard(v, current) {
       const g = genderKey(v);
       const busy = previewing.voice === v.id && previewing.state !== "idle";
       return h("div", {
@@ -300,17 +353,12 @@
           html: busy && previewing.state === "playing" ? ICON.stop : ICON.play,
           onclick: (e) => { e.stopPropagation(); togglePreview(v.id); },
         }));
-    }));
-    // scene voice override
-    const sel = $("scene-voice");
-    const sc = scene();
-    sel.replaceChildren(h("option", { value: "", text: `Story voice (${current})` }), ...S.voices.map((v) => h("option", { value: v.id, text: v.id })));
-    sel.value = sc?.voice || "";
   }
 
   function chooseVoice(id) {
     if (!S.project) return;
     S.project.voice = id;
+    noteRecent(id);
     scheduleSave();
     renderVoices();
     renderScenes();
@@ -490,12 +538,12 @@
       ...items, h("hr"),
       h("button", { type: "button", role: "menuitem", onclick: async () => {
         closeMenu();
-        const name = prompt("Name your new story:", "Untitled story");
+        const name = await ask({ title: "New story", body: "Give it a name. You can change it later.", ok: "Create", input: { value: "Untitled story" } });
         if (name !== null) await createProject(name.trim() || "Untitled story");
       } }, "+ New story"),
       h("button", { type: "button", role: "menuitem", onclick: async () => {
         closeMenu();
-        const name = prompt("Rename this story:", S.project.name);
+        const name = await ask({ title: "Rename story", ok: "Rename", input: { value: S.project.name } });
         if (name === null || !name.trim()) return;
         S.project.name = name.trim();
         $("story-name").textContent = S.project.name;
@@ -503,7 +551,7 @@
       } }, "Rename this story…"),
       h("button", { type: "button", class: "menu-danger", role: "menuitem", onclick: async () => {
         closeMenu();
-        if (!confirm(`Delete the story "${S.project.name}"?\n\nIts audio files stay in the Takes list; only the scene list is removed.`)) return;
+        if (!(await ask({ title: `Delete "${S.project.name}"?`, body: "Its audio files stay in the Takes list; only the scene list is removed.", ok: "Delete story", danger: true }))) return;
         await api(`/api/projects/${S.project.id}`, { method: "DELETE" });
         S.project = null; localStorage.removeItem(K.project);
         await bootProjects();
@@ -986,13 +1034,14 @@
     $("stop-btn").hidden = !busy;
     $("scene-title").disabled = busy;
     renderScenes();
+    renderVoices();
   }
 
   function buildPayload(sc) {
     const d = S.delivery;
     return {
       url: S.url, api_key: S.key, text: sc.text.trim(), title: sc.title,
-      voice: effVoice(sc), lang: S.project.lang || "bn",
+      voice: (noteRecent(effVoice(sc)), effVoice(sc)), lang: S.project.lang || "bn",
       temperature: d.temp, top_p: d.topp, repetition_penalty: d.rep,
       pause_ms: d.pause, max_chars: d.maxChars, normalize: d.normalize, use_dictionary: d.dict,
       seed: d.seed === "" ? null : Number(d.seed),
@@ -1433,7 +1482,7 @@
     try {
       const res = await api("/api/folder/scan", { method: "POST", body: { folder } });
       const hasWork = S.project.scenes.some((sc) => sc.text.trim());
-      if (hasWork && !confirm(`Replace the scenes in this story with the ${res.parts.length} part(s) found in the folder?`)) return;
+      if (hasWork && !(await ask({ title: "Replace the scenes?", body: `This story's scenes will be replaced by the ${res.parts.length} part${res.parts.length === 1 ? "" : "s"} found in the folder. Audio you already made stays in the Takes list.`, ok: "Replace scenes" }))) return;
       let moods = 0;
       const scenes = [];
       for (const part of res.parts) {
@@ -1446,7 +1495,14 @@
       S.sceneId = scenes[0].id;
       S.folderLoaded = $("folder-input").value.trim();
       $("folder-path").open = false;
+      let renamed = false;
+      // a story still called by its default name takes the folder's name
+      if (/^(my first story|untitled story)$/i.test((S.project.name || "").trim())) {
+        const nice = folderLabel(res.folder).replace(/[_-]+/g, " ").trim();
+        if (nice) { S.project.name = nice; $("story-name").textContent = nice; renamed = true; }
+      }
       scheduleSave(); renderScenes(); syncDesk(); syncFolderUI();
+      if (renamed) saveNow().then(refreshProjects);
       toast(`Loaded ${scenes.length} part${scenes.length === 1 ? "" : "s"} from the folder${moods ? `, with ${moods} mood tags added` : ""}.`, "ok", 6000);
     } catch (err) { toast(err.message, "err", 7000); }
   });
@@ -1459,7 +1515,7 @@
       await saveNow();
       let res = await saveToFolder(false);
       const kept = res.files.filter((f) => f.mp3_status === "kept_existing").map((f) => f.mp3);
-      if (kept.length && confirm(`${kept.join(", ")} already exist in that folder. Replace the existing file${kept.length === 1 ? "" : "s"} with the new audio?`)) {
+      if (kept.length && await ask({ title: "Replace existing files?", body: `${kept.join(", ")} already exist${kept.length === 1 ? "s" : ""} in that folder. Replace ${kept.length === 1 ? "it" : "them"} with the new audio?`, ok: "Replace", danger: true })) {
         res = await saveToFolder(true);
       }
       const written = res.files.filter((f) => f.mp3_status === "written").map((f) => f.mp3);
@@ -1510,7 +1566,7 @@
   }
   $("update-dismiss-btn").addEventListener("click", () => { sessionStorage.setItem("golpograph_update_dismissed", String(upd.info?.latest)); showUpdateBar(); });
   $("update-now-btn").addEventListener("click", async () => {
-    if (S.busy && !confirm("Audio is still generating. Updating is safe, but restart afterwards only when it finishes. Continue?")) return;
+    if (S.busy && !(await ask({ title: "Audio is still generating", body: "Updating is safe, but only restart the studio once the audio is finished.", ok: "Update anyway" }))) return;
     const btn = $("update-now-btn");
     btn.disabled = true; btn.textContent = "Updating…";
     try {

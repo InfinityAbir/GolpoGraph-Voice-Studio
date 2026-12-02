@@ -489,3 +489,21 @@ dialog::backdrop { background: rgb(15 20 18 / .5); backdrop-filter: blur(2px); }
 .folder-path[open] summary { margin-bottom: 6px; }
 .folder-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .folder-actions .btn { padding: 7px 6px; font-size: 13px; }
+
+
+/* ---------- themed confirm / prompt ---------- */
+.ask { width: min(430px, calc(100vw - 24px)); }
+.ask-main { padding: 22px 24px 6px; display: grid; gap: 8px; }
+.ask-main h2 { margin: 0; font: 700 19px/1.3 var(--font-write); }
+.ask-main p { margin: 0; color: var(--ink-2); line-height: 1.5; white-space: pre-line; }
+.ask-main input { margin-top: 6px; }
+.ask .dlg-foot { padding-top: 14px; }
+
+
+/* ---------- recently used voices ---------- */
+.voice-recent { margin-bottom: 8px; }
+.voice-group { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--ink-2); margin: 12px 0 6px; }
+.voice-recent .voice-group { margin-top: 8px; }
+::selection { background: var(--accent); color: var(--accent-ink); }
+.voice-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+@media (max-width: 960px) { .voice-row { grid-template-columns: 1fr 1fr; } }
