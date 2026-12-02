@@ -463,3 +463,5 @@ dialog::backdrop { background: rgb(15 20 18 / .5); backdrop-filter: blur(2px); }
 .voice-override .dd-btn { font-size: 13.5px; padding: 6px 28px 6px 9px; min-height: 0; width: 170px; text-transform: none; letter-spacing: 0; }
 @media (max-width: 720px) { .voice-override .dd-btn { width: 120px; } }
 .dd-list[hidden] { display: none; }
+
+.scene-dur.over { color: var(--saffron); font-weight: 600; }

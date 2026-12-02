@@ -115,6 +115,7 @@
     for (const ch of str) x = ((x << 5) + x + ch.codePointAt(0)) >>> 0;
     return x.toString(36);
   }
+  const MAX_PART_S = 165; // the GolpoGraph video pipeline: never over 2:45 per part
   const takeByName = (name) => S.takes.find((t) => t.filename === name) || null;
   function sceneState(sc) {
     if (S.workingSceneId === sc.id) return "working";
@@ -526,7 +527,7 @@
         h("div", { class: "scene-main" },
           h("div", { class: "scene-name", text: sc.title || `Scene ${i + 1}` }),
           h("div", { class: "scene-snippet", lang: "bn", text: sc.text.trim().slice(0, 90) || "Empty scene" }),
-          take ? h("div", { class: "scene-dur", text: `${fmtTime(take.duration_s)} · ${STATE_LABEL[st]}` }) : (st === "empty" ? null : h("div", { class: "scene-dur", text: STATE_LABEL[st] }))),
+          take ? h("div", { class: `scene-dur${take.duration_s > MAX_PART_S ? " over" : ""}`, title: take.duration_s > MAX_PART_S ? "Your video pipeline wants each part at 2:45 or less" : "", text: `${fmtTime(take.duration_s)}${take.duration_s > MAX_PART_S ? " (over 2:45)" : ""} · ${STATE_LABEL[st]}` }) : (st === "empty" ? null : h("div", { class: "scene-dur", text: STATE_LABEL[st] }))),
         h("div", { class: "scene-tools" },
           h("button", { type: "button", class: "mini", title: "Move up", "aria-label": "Move scene up", disabled: i === 0, html: ICON.up, onclick: (e) => { e.stopPropagation(); moveScene(sc.id, -1); } }),
           h("button", { type: "button", class: "mini", title: "Move down", "aria-label": "Move scene down", disabled: i === p.scenes.length - 1, html: ICON.down, onclick: (e) => { e.stopPropagation(); moveScene(sc.id, 1); } }),
@@ -1014,9 +1015,10 @@
     // The audio context must be created inside the click so the browser lets it play.
     S.cancel = false;
     stopStreamer(); audio.pause(); stopPreview();
+    S.runCount = list.length;
     S.streamer = createStreamer({
       rate: S.rate, muted: S.muted,
-      onDrained: () => { S.streamer = null; if (S.pendingTake) loadTake(S.pendingTake); else syncDock(); },
+      onDrained: () => { S.streamer = null; S.runCount = 0; if (S.pendingTake) loadTake(S.pendingTake); else syncDock(); },
     });
     S.pendingTake = null;
     setBusy(true);
@@ -1099,8 +1101,9 @@
     $("play-btn").disabled = !live && !S.current;
     if (live) {
       const st = S.streamer.stats();
-      $("dock-title").textContent = scene()?.title || "Live";
-      $("dock-meta").textContent = "Playing while it renders. Pause any time.";
+      const multi = (S.runCount || 0) > 1;
+      $("dock-title").textContent = multi ? `All ${S.runCount} parts, one after another` : (scene()?.title || "Live");
+      $("dock-meta").textContent = multi ? "Live preview of the whole run. The time is the running total, not one part." : "Playing while it renders. Pause any time.";
       $("time").textContent = `${fmtTime(st.cur)} / ${fmtTime(st.rec)}${st.ended ? "" : "+"}`;
       $("seek").value = st.rec > 0 ? String(Math.round((st.cur / st.rec) * 1000)) : "0";
       setPlaying(!st.paused);
@@ -1460,6 +1463,8 @@
       if (written.length) parts.push(`Saved ${written.join(", ")}`);
       if (still.length) parts.push(`kept existing ${still.join(", ")}`);
       if (res.missing?.length) parts.push(`no audio yet for part ${res.missing.join(", ")}`);
+      const longParts = S.project.scenes.filter((x) => { const t = x.take && takeByName(x.take); return t && t.duration_s > MAX_PART_S; }).map((x) => x.title);
+      if (longParts.length) parts.push(`over 2:45: ${longParts.join(", ")}`);
       toast(`${parts.join(" · ")}.`, written.length ? "ok" : "info", 8000);
     } catch (err) { toast(err.message, "err", 8000); }
   });
